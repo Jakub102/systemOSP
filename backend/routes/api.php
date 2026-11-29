@@ -17,24 +17,34 @@ use Illuminate\Support\Facades\Route;
 // -----------------------------------------------------------------------------
 // 1. Trasy publiczne (logowanie, rejestracja, weryfikacja zaproszenia)
 // -----------------------------------------------------------------------------
+// Logowanie (zwraca token sesji Sanctum + profil; limit 30/min per IP oraz 5/min per email|IP)
 Route::post('/login', LoginController::class)->middleware('throttle:login');
+// Rejestracja nowego strażaka z użyciem tokenu zaproszenia (transakcja z lockForUpdate, limit 5/min)
 Route::post('/register', RegisterController::class)->middleware('throttle:5,1');
+// Weryfikacja tokenu zaproszenia przed wyświetleniem formularza (sprawdza hash SHA-256 i ważność 48 h, limit 10/min)
 Route::get('/invitations/verify/{token}', VerifyInvitationController::class)
     ->middleware('throttle:invitations-verify');
-
+    
 // -----------------------------------------------------------------------------
 // 2. Zalogowany aktywny strażak (profil, gotowość, token FCM, odpowiedzi na alarm)
 // -----------------------------------------------------------------------------
 Route::middleware(['auth:sanctum', 'active', 'throttle:api'])->group(function () {
+    // Wylogowanie (usuwa bieżący token Sanctum oraz powiązany token FCM tego urządzenia)
     Route::post('/logout', LogoutController::class);
+    // Odświeżenie/rotacja tokenu sesji Sanctum (przedłuża logowanie bez ponownego podawania hasła)
     Route::post('/auth/refresh', [UserController::class, 'refresh']);
+    // Pobranie danych zalogowanego strażaka (profil, role, adres, remiza)
     Route::get('/me', [UserController::class, 'me']);
+    // Zmiana gotowości bojowej (active / in_active — gdy in_active, strażak nie dostaje alarmów FCM)
     Route::patch('/me/readiness', [UserController::class, 'updateReadiness']);
-
+    // Rejestracja/aktualizacja tokenu FCM urządzenia do odbioru powiadomień push (wywoływane po login i w onTokenRefresh)
     Route::post('/devices/register', [DeviceTokenController::class, 'register']);
+    // Usunięcie tokenu FCM urządzenia (np. przy wyłączeniu powiadomień / wylogowaniu)
     Route::delete('/devices/unregister', [DeviceTokenController::class, 'unregister']);
 
+    // Lista aktywnych alarmów wraz ze statusem udziału zalogowanego strażaka
     Route::get('/incidents/my', [TrackerController::class, 'myIncidents']);
+    // Deklaracja udziału w alarmie (accepted / rejected / on_scene)
     Route::post('/incidents/{incident}/respond', [TrackerController::class, 'respond']);
     Route::patch('/incidents/{incident}/respond', [TrackerController::class, 'respond']);
 });
@@ -43,6 +53,8 @@ Route::middleware(['auth:sanctum', 'active', 'throttle:api'])->group(function ()
 // 3. Tracking GPS w trakcie dojazdu do remizy (wyższy limit zapytań: 120/min)
 // -----------------------------------------------------------------------------
 Route::middleware(['auth:sanctum', 'active', 'throttle:tracking'])->group(function () {
+    // Aktualizacja pozycji GPS strażaka (wymaga wcześniejszego accepted; ≤ 100 m od remizy przełącza na on_scene i zatrzymuje tracking)
+    // Trzy aliasy zachowane dla kompatybilności z aplikacją mobilną
     Route::post('/incidents/{incident}/track', [TrackerController::class, 'update']);
     Route::post('/incidents/{incident}/location', [TrackerController::class, 'update']);
     Route::patch('/incidents/{incident}/location', [TrackerController::class, 'update']);
@@ -57,7 +69,9 @@ Route::middleware([
     'throttle:5,1',
     'role:admin,president,vicepresident,chief,chiefassistent,quartermaster,treasurer',
 ])->group(function () {
+    // Tworzy lub odnawia zaproszenie (ważne 48 h, hash SHA-256 w bazie, wysyłka maila w kolejce; rola admin tylko dla admina)
     Route::post('/invitations', StoreInvitationController::class);
+    // Anuluje niewykorzystane zaproszenie z tej samej jednostki OSP
     Route::delete('/invitations/{invitation}', CancelInvitationController::class);
 });
 
@@ -67,10 +81,15 @@ Route::middleware([
     'throttle:api',
     'role:admin,president,vicepresident,chief,chiefassistent,quartermaster,treasurer',
 ])->prefix('admin')->group(function () {
+    // Paginowana lista kont strażaków z filtrami (search, is_active, readiness_status, role); ukrywa konto system
     Route::get('/users', [AdminAccountController::class, 'index']);
+    // Szczegóły pojedynczego konta (profil, adres zamieszkania, role, ostatnie logowanie)
     Route::get('/users/{user}', [AdminAccountController::class, 'show']);
+    // Edycja danych profilu, adresu, e-maila, ról i statusu (chroni konto system oraz role admin przed nie-adminem)
     Route::patch('/users/{user}', [AdminAccountController::class, 'update']);
+    // Blokada konta (is_active=false, readiness=in_active + natychmiastowe usunięcie sesji Sanctum i tokenów FCM)
     Route::patch('/users/{user}/block', [AdminAccountController::class, 'block']);
+    // Odblokowanie wcześniej zablokowanego konta (is_active=true)
     Route::patch('/users/{user}/unblock', [AdminAccountController::class, 'unblock']);
 });
 
@@ -82,7 +101,9 @@ Route::middleware([
     'active',
     'role:system',
 ])->group(function () {
+    // Utworzenie nowego alarmu (status ACTIVE), przypisanie gotowych strażaków i kolejkowana wysyłka FCM sendMulticast (limit 5/min)
     Route::post('/incident/new', AlarmController::class)->middleware('throttle:5,1');
+    // Podgląd zdarzenia i pozycji GPS strażaków jadących/obecnych na ekranie w remizie (polling do 180/min)
     Route::get('/incidents/{incident}/location', [TrackerController::class, 'show'])
         ->middleware('throttle:system-polling');
 });
@@ -96,5 +117,6 @@ Route::middleware([
     'throttle:api',
     'role:system,admin,chief,chiefassistent,captain,president',
 ])->group(function () {
+    // Zmiana statusu zdarzenia na END (znika z /incidents/my i zatrzymuje tracking GPS u strażaków)
     Route::patch('/incidents/{incident}/close', CloseIncidentController::class);
 });

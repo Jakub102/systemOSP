@@ -105,6 +105,34 @@ class AuthSecurityTest extends TestCase
         $this->assertDatabaseMissing('fcm_tokens', ['id' => $fcm->id]);
     }
 
+    public function test_logout_without_fcm_token_removes_fcm_token_for_current_device_only(): void
+    {
+        $account = Account::factory()->create();
+        $user = User::factory()->create(['account_id' => $account->id]);
+
+        $phoneToken = $account->createToken('android-phone-1')->plainTextToken;
+        $account->createToken('android-tablet-2');
+
+        $phoneFcm = FcmToken::factory()->create([
+            'user_id' => $user->id,
+            'token' => 'fcm-phone-1',
+            'device_name' => 'android-phone-1',
+        ]);
+        $tabletFcm = FcmToken::factory()->create([
+            'user_id' => $user->id,
+            'token' => 'fcm-tablet-2',
+            'device_name' => 'android-tablet-2',
+        ]);
+
+        // Samo POST /api/logout bez body -> usuwa token FCM telefonu, zostawia tablet
+        $this->withToken($phoneToken)
+            ->postJson('/api/logout')
+            ->assertOk();
+
+        $this->assertDatabaseMissing('fcm_tokens', ['id' => $phoneFcm->id]);
+        $this->assertDatabaseHas('fcm_tokens', ['id' => $tabletFcm->id]);
+    }
+
     public function test_refresh_rotates_token_atomically_and_revokes_previous_token(): void
     {
         $account = Account::factory()->create();
