@@ -21,6 +21,7 @@ class CloseIncidentController
 
         $incident->update([
             'status' => IncidentStatus::END->value,
+            'ended_at' => $incident->ended_at ?? now(),
         ]);
 
         return new IncidentResource($incident->refresh()->load('users.roles'));

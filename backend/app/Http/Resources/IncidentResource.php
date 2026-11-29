@@ -18,6 +18,7 @@ class IncidentResource extends JsonResource
             'sub_category' => $this->sub_category,
             'description' => $this->description,
             'incident_time' => $this->incident_time?->toIso8601String(),
+            'ended_at' => $this->ended_at?->toIso8601String(),
             'address' => $this->address,
             'latitude' => $this->latitude,
             'longitude' => $this->longitude,

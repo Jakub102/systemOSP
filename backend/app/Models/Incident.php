@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Enums\IncidentCategory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
@@ -18,6 +19,7 @@ class Incident extends Model
         'sub_category',
         'description',
         'incident_time',
+        'ended_at',
         'address',
         'latitude',
         'longitude',
@@ -30,6 +32,7 @@ class Incident extends Model
 
     protected $casts = [
         'incident_time' => 'datetime',
+        'ended_at' => 'datetime',
         'latitude' => 'float',
         'longitude' => 'float',
         'raw_payload' => 'array',
@@ -70,6 +73,11 @@ class Incident extends Model
         }
 
         return $prefix.($maxNumber + 1);
+    }
+
+    public function categoryLabel(): string
+    {
+        return IncidentCategory::tryFrom((string) $this->main_category)?->label() ?? (string) $this->main_category;
     }
 
     public function users(): BelongsToMany

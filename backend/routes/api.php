@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Api\Admin\AccountController as AdminAccountController;
 use App\Http\Controllers\Api\Admin\EquipmentController as AdminEquipmentController;
+use App\Http\Controllers\Api\Admin\EquivalentReportController;
 use App\Http\Controllers\Api\Admin\QualificationController as AdminQualificationController;
 use App\Http\Controllers\Api\Admin\VehicleController as AdminVehicleController;
 use App\Http\Controllers\Api\Auth\LoginController;
@@ -40,6 +41,8 @@ Route::middleware(['auth:sanctum', 'active', 'throttle:api'])->group(function ()
     Route::get('/me', [UserController::class, 'me']);
     // Lista własnych uprawnień, badań i kursów zalogowanego strażaka z liczbą dni do wygaśnięcia
     Route::get('/me/qualifications', [UserController::class, 'myQualifications']);
+    // Własne zestawienie wyrobionych godzin i akcji do ekwiwalentu (filtry: from, to, hourly_rate)
+    Route::get('/me/equivalent', [EquivalentReportController::class, 'myEquivalent']);
     // Podgląd pojazdów jednostki (tylko do odczytu — status bojowy, terminy przeglądów i ubezpieczeń)
     Route::get('/vehicles', [AdminVehicleController::class, 'index']);
     // Podgląd sprzętu jednostki (tylko do odczytu — stan magazynowy, przypisanie do wozów i terminy przeglądów)
@@ -160,7 +163,7 @@ Route::middleware([
 });
 
 // -----------------------------------------------------------------------------
-// 6. Zamykanie aktywnego zdarzenia (system lub kadra dowódcza/zarząd)
+// 6. Zamykanie aktywnego zdarzenia i raporty ekwiwalentu pieniężnego (JSON / PDF)
 // -----------------------------------------------------------------------------
 Route::middleware([
     'auth:sanctum',
@@ -168,6 +171,24 @@ Route::middleware([
     'throttle:api',
     'role:system,admin,chief,chiefassistent,captain,president',
 ])->group(function () {
-    // Zmiana statusu zdarzenia na END (znika z /incidents/my i zatrzymuje tracking GPS u strażaków)
+    // Zmiana statusu zdarzenia na END oraz zapisanie czasu zakończenia ended_at (znika z /incidents/my i zatrzymuje tracking GPS)
     Route::patch('/incidents/{incident}/close', CloseIncidentController::class);
+});
+
+Route::middleware([
+    'auth:sanctum',
+    'active',
+    'throttle:api',
+    'role:admin,president,vicepresident,chief,chiefassistent,quartermaster,treasurer,captain',
+])->prefix('admin')->group(function () {
+    // Lista zdarzeń z czasem trwania do powrotu, liczbą rozpoczętych godzin i liczbą uczestników
+    Route::get('/incidents', [EquivalentReportController::class, 'incidents']);
+    // Zbiorcze zestawienie do wypłaty ekwiwalentu za okres (filtry: from, to, hourly_rate, user_id)
+    Route::get('/reports/equivalent', [EquivalentReportController::class, 'period']);
+    // Eksport zbiorczego zestawienia ekwiwalentu za okres do pliku PDF (?inline=1 otwiera w przeglądarce)
+    Route::get('/reports/equivalent/pdf', [EquivalentReportController::class, 'periodPdf']);
+    // Raport ekwiwalentu (kto brał udział i ile czasu) dla pojedynczego zdarzenia (JSON)
+    Route::get('/incidents/{incident}/report', [EquivalentReportController::class, 'incident']);
+    // Eksport raportu ekwiwalentu dla pojedynczego zdarzenia do pliku PDF (?inline=1 otwiera w przeglądarce)
+    Route::get('/incidents/{incident}/report/pdf', [EquivalentReportController::class, 'incidentPdf']);
 });
