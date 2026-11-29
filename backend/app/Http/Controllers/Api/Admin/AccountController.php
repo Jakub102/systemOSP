@@ -29,7 +29,7 @@ class AccountController
         $perPage = min(max($request->integer('per_page', 20), 1), 100);
 
         $query = User::query()
-            ->with(['account', 'roles', 'firehouse'])
+            ->with(['account', 'roles', 'firehouse', 'qualifications'])
             ->where('firehouse_id', $actor->firehouse_id)
             ->whereDoesntHave('roles', fn ($q) => $q->where('name', 'system'));
 
@@ -62,6 +62,21 @@ class AccountController
             $query->whereHas('roles', fn ($rq) => $rq->where('name', $roleName));
         }
 
+        if ($request->filled('qualification_type')) {
+            $type = (string) $request->input('qualification_type');
+            $query->whereHas('qualifications', fn ($qq) => $qq->where('type', $type));
+        }
+
+        if ($request->filled('expiring_within_days')) {
+            $days = min(max($request->integer('expiring_within_days', 30), 1), 365);
+            $includeExpired = filter_var($request->input('include_expired', false), FILTER_VALIDATE_BOOL);
+            $query->whereHas('qualifications', fn ($qq) => $qq->expiringWithinDays($days, $includeExpired));
+        }
+
+        if (filter_var($request->input('has_expired', false), FILTER_VALIDATE_BOOL)) {
+            $query->whereHas('qualifications', fn ($qq) => $qq->expired());
+        }
+
         $users = $query
             ->orderBy('last_name')
             ->orderBy('first_name')
@@ -79,7 +94,7 @@ class AccountController
             return $denied;
         }
 
-        return new AdminUserResource($user->load(['account', 'roles', 'firehouse']));
+        return new AdminUserResource($user->load(['account', 'roles', 'firehouse', 'qualifications']));
     }
 
     /**

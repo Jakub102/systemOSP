@@ -10,4 +10,7 @@ return [
     'cannot_remove_own_admin' => 'Nie możesz odebrać sobie roli administratora.',
     'system_account_protected' => 'Konto systemowe jest chronione i nie może być modyfikowane ani blokowane.',
     'admin_permission_required' => 'Tylko administrator może zarządzać kontem innego administratora.',
+    'qualification_created' => 'Uprawnienie zostało dodane do ewidencji.',
+    'qualification_updated' => 'Uprawnienie zostało zaktualizowane.',
+    'qualification_deleted' => 'Uprawnienie zostało usunięte z ewidencji.',
 ];

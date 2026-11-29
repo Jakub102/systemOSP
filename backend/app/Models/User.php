@@ -138,4 +138,9 @@ class User extends Model
     {
         return $this->hasMany(FcmToken::class);
     }
+
+    public function qualifications(): HasMany
+    {
+        return $this->hasMany(UserQualification::class)->orderByUrgency();
+    }
 }

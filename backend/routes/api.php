@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Api\Admin\AccountController as AdminAccountController;
+use App\Http\Controllers\Api\Admin\QualificationController as AdminQualificationController;
 use App\Http\Controllers\Api\Auth\LoginController;
 use App\Http\Controllers\Api\Auth\LogoutController;
 use App\Http\Controllers\Api\Auth\RegisterController;
@@ -24,7 +25,7 @@ Route::post('/register', RegisterController::class)->middleware('throttle:5,1');
 // Weryfikacja tokenu zaproszenia przed wyświetleniem formularza (sprawdza hash SHA-256 i ważność 48 h, limit 10/min)
 Route::get('/invitations/verify/{token}', VerifyInvitationController::class)
     ->middleware('throttle:invitations-verify');
-    
+
 // -----------------------------------------------------------------------------
 // 2. Zalogowany aktywny strażak (profil, gotowość, token FCM, odpowiedzi na alarm)
 // -----------------------------------------------------------------------------
@@ -33,8 +34,10 @@ Route::middleware(['auth:sanctum', 'active', 'throttle:api'])->group(function ()
     Route::post('/logout', LogoutController::class);
     // Odświeżenie/rotacja tokenu sesji Sanctum (przedłuża logowanie bez ponownego podawania hasła)
     Route::post('/auth/refresh', [UserController::class, 'refresh']);
-    // Pobranie danych zalogowanego strażaka (profil, role, adres, remiza)
+    // Pobranie danych zalogowanego strażaka (profil, role, adres, remiza, uprawnienia i terminy kursów)
     Route::get('/me', [UserController::class, 'me']);
+    // Lista własnych uprawnień, badań i kursów zalogowanego strażaka z liczbą dni do wygaśnięcia
+    Route::get('/me/qualifications', [UserController::class, 'myQualifications']);
     // Zmiana gotowości bojowej (active / in_active — gdy in_active, strażak nie dostaje alarmów FCM)
     Route::patch('/me/readiness', [UserController::class, 'updateReadiness']);
     // Rejestracja/aktualizacja tokenu FCM urządzenia do odbioru powiadomień push (wywoływane po login i w onTokenRefresh)
@@ -81,9 +84,9 @@ Route::middleware([
     'throttle:api',
     'role:admin,president,vicepresident,chief,chiefassistent,quartermaster,treasurer',
 ])->prefix('admin')->group(function () {
-    // Paginowana lista kont strażaków z filtrami (search, is_active, readiness_status, role); ukrywa konto system
+    // Paginowana lista kont strażaków z uprawnieniami i filtrami (search, is_active, readiness_status, role, expiring_within_days, has_expired, qualification_type); ukrywa konto system
     Route::get('/users', [AdminAccountController::class, 'index']);
-    // Szczegóły pojedynczego konta (profil, adres zamieszkania, role, ostatnie logowanie)
+    // Szczegóły pojedynczego konta (profil, adres zamieszkania, role, uprawnienia, ostatnie logowanie)
     Route::get('/users/{user}', [AdminAccountController::class, 'show']);
     // Edycja danych profilu, adresu, e-maila, ról i statusu (chroni konto system oraz role admin przed nie-adminem)
     Route::patch('/users/{user}', [AdminAccountController::class, 'update']);
@@ -91,6 +94,20 @@ Route::middleware([
     Route::patch('/users/{user}/block', [AdminAccountController::class, 'block']);
     // Odblokowanie wcześniej zablokowanego konta (is_active=true)
     Route::patch('/users/{user}/unblock', [AdminAccountController::class, 'unblock']);
+
+    // Ewidencja uprawnień członków (badania lekarskie, komora dymowa, KPP, inne kursy)
+    // Lista wszystkich uprawnień z filtrami (type, status, expiring_within_days, include_expired, user_id, search)
+    Route::get('/qualifications', [AdminQualificationController::class, 'index']);
+    // Raport uprawnień wygasających w ciągu N dni (domyślnie 30 dni + opcjonalnie przeterminowane) z podsumowaniem
+    Route::get('/qualifications/expiring', [AdminQualificationController::class, 'expiring']);
+    // Uprawnienia konkretnego strażaka
+    Route::get('/users/{user}/qualifications', [AdminQualificationController::class, 'userQualifications']);
+    // Dodanie nowego badania / komory / KPP / kursu dla strażaka
+    Route::post('/users/{user}/qualifications', [AdminQualificationController::class, 'store']);
+    // Edycja istniejącego uprawnienia (np. przedłużenie terminu ważności)
+    Route::patch('/qualifications/{qualification}', [AdminQualificationController::class, 'update']);
+    // Usunięcie uprawnienia z ewidencji
+    Route::delete('/qualifications/{qualification}', [AdminQualificationController::class, 'destroy']);
 });
 
 // -----------------------------------------------------------------------------
