@@ -13,4 +13,7 @@ return [
     'qualification_created' => 'Uprawnienie zostało dodane do ewidencji.',
     'qualification_updated' => 'Uprawnienie zostało zaktualizowane.',
     'qualification_deleted' => 'Uprawnienie zostało usunięte z ewidencji.',
+    'vehicle_created' => 'Pojazd został dodany do ewidencji.',
+    'vehicle_updated' => 'Dane pojazdu zostały zaktualizowane.',
+    'vehicle_deleted' => 'Pojazd został usunięty z ewidencji.',
 ];

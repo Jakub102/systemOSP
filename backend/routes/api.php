@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Api\Admin\AccountController as AdminAccountController;
 use App\Http\Controllers\Api\Admin\QualificationController as AdminQualificationController;
+use App\Http\Controllers\Api\Admin\VehicleController as AdminVehicleController;
 use App\Http\Controllers\Api\Auth\LoginController;
 use App\Http\Controllers\Api\Auth\LogoutController;
 use App\Http\Controllers\Api\Auth\RegisterController;
@@ -38,6 +39,8 @@ Route::middleware(['auth:sanctum', 'active', 'throttle:api'])->group(function ()
     Route::get('/me', [UserController::class, 'me']);
     // Lista własnych uprawnień, badań i kursów zalogowanego strażaka z liczbą dni do wygaśnięcia
     Route::get('/me/qualifications', [UserController::class, 'myQualifications']);
+    // Podgląd pojazdów jednostki (tylko do odczytu — status bojowy, terminy przeglądów i ubezpieczeń)
+    Route::get('/vehicles', [AdminVehicleController::class, 'index']);
     // Zmiana gotowości bojowej (active / in_active — gdy in_active, strażak nie dostaje alarmów FCM)
     Route::patch('/me/readiness', [UserController::class, 'updateReadiness']);
     // Rejestracja/aktualizacja tokenu FCM urządzenia do odbioru powiadomień push (wywoływane po login i w onTokenRefresh)
@@ -108,6 +111,20 @@ Route::middleware([
     Route::patch('/qualifications/{qualification}', [AdminQualificationController::class, 'update']);
     // Usunięcie uprawnienia z ewidencji
     Route::delete('/qualifications/{qualification}', [AdminQualificationController::class, 'destroy']);
+
+    // Ewidencja pojazdów OSP (GBA, GCBA, GBARt — przeglądy techniczne i ubezpieczenia)
+    // Lista pojazdów z filtrami (type, status, expiring_within_days, include_expired, has_expired, search)
+    Route::get('/vehicles', [AdminVehicleController::class, 'index']);
+    // Raport pojazdów z kończącym się przeglądem lub ubezpieczeniem (domyślnie 30 dni + przeterminowane)
+    Route::get('/vehicles/expiring', [AdminVehicleController::class, 'expiring']);
+    // Szczegóły pojazdu
+    Route::get('/vehicles/{vehicle}', [AdminVehicleController::class, 'show']);
+    // Dodanie nowego pojazdu do ewidencji
+    Route::post('/vehicles', [AdminVehicleController::class, 'store']);
+    // Edycja pojazdu (np. przedłużenie przeglądu technicznego, polisy OC/AC, zmiana statusu)
+    Route::patch('/vehicles/{vehicle}', [AdminVehicleController::class, 'update']);
+    // Usunięcie pojazdu z ewidencji
+    Route::delete('/vehicles/{vehicle}', [AdminVehicleController::class, 'destroy']);
 });
 
 // -----------------------------------------------------------------------------
