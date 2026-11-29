@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Api\Admin\AccountController as AdminAccountController;
+use App\Http\Controllers\Api\Admin\EquipmentController as AdminEquipmentController;
 use App\Http\Controllers\Api\Admin\QualificationController as AdminQualificationController;
 use App\Http\Controllers\Api\Admin\VehicleController as AdminVehicleController;
 use App\Http\Controllers\Api\Auth\LoginController;
@@ -41,6 +42,8 @@ Route::middleware(['auth:sanctum', 'active', 'throttle:api'])->group(function ()
     Route::get('/me/qualifications', [UserController::class, 'myQualifications']);
     // Podgląd pojazdów jednostki (tylko do odczytu — status bojowy, terminy przeglądów i ubezpieczeń)
     Route::get('/vehicles', [AdminVehicleController::class, 'index']);
+    // Podgląd sprzętu jednostki (tylko do odczytu — stan magazynowy, przypisanie do wozów i terminy przeglądów)
+    Route::get('/equipment', [AdminEquipmentController::class, 'index']);
     // Zmiana gotowości bojowej (active / in_active — gdy in_active, strażak nie dostaje alarmów FCM)
     Route::patch('/me/readiness', [UserController::class, 'updateReadiness']);
     // Rejestracja/aktualizacja tokenu FCM urządzenia do odbioru powiadomień push (wywoływane po login i w onTokenRefresh)
@@ -125,6 +128,20 @@ Route::middleware([
     Route::patch('/vehicles/{vehicle}', [AdminVehicleController::class, 'update']);
     // Usunięcie pojazdu z ewidencji
     Route::delete('/vehicles/{vehicle}', [AdminVehicleController::class, 'destroy']);
+
+    // Ewidencja sprzętu OSP (przeglądy, legalizacje, stan magazynowy i przypisanie do pojazdów)
+    // Lista sprzętu z filtrami (category, status, vehicle_id, location_scope=warehouse, expiring_within_days, has_expired, low_stock, search)
+    Route::get('/equipment', [AdminEquipmentController::class, 'index']);
+    // Raport alertów sprzętowych (kończące się/przeterminowane przeglądy, niski stan magazynowy, uszkodzony sprzęt)
+    Route::get('/equipment/alerts', [AdminEquipmentController::class, 'alerts']);
+    // Szczegóły pozycji sprzętowej
+    Route::get('/equipment/{equipment}', [AdminEquipmentController::class, 'show']);
+    // Dodanie nowej pozycji sprzętu do ewidencji
+    Route::post('/equipment', [AdminEquipmentController::class, 'store']);
+    // Edycja sprzętu (stan magazynowy, data przeglądu, przypisanie do wozu/magazynu, status)
+    Route::patch('/equipment/{equipment}', [AdminEquipmentController::class, 'update']);
+    // Usunięcie sprzętu z ewidencji
+    Route::delete('/equipment/{equipment}', [AdminEquipmentController::class, 'destroy']);
 });
 
 // -----------------------------------------------------------------------------

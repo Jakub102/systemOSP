@@ -40,6 +40,11 @@ class Firehouse extends Model
         return $this->hasMany(Vehicle::class);
     }
 
+    public function equipment(): HasMany
+    {
+        return $this->hasMany(Equipment::class);
+    }
+
     /**
      * Oblicza odległość w linii prostej (w metrach) od remizy do podanych współrzędnych GPS (wzór Haversine).
      */

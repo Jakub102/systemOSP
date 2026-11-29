@@ -16,4 +16,7 @@ return [
     'vehicle_created' => 'Pojazd został dodany do ewidencji.',
     'vehicle_updated' => 'Dane pojazdu zostały zaktualizowane.',
     'vehicle_deleted' => 'Pojazd został usunięty z ewidencji.',
+    'equipment_created' => 'Sprzęt został dodany do ewidencji.',
+    'equipment_updated' => 'Dane sprzętu zostały zaktualizowane.',
+    'equipment_deleted' => 'Sprzęt został usunięty z ewidencji.',
 ];
