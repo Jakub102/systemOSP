@@ -23,7 +23,7 @@ class DatabaseSeeder extends Seeder
         $shouldSeedDemo = app()->environment('local', 'testing')
             || filter_var(env('SEED_DEMO_DATA', false), FILTER_VALIDATE_BOOL);
 
-        if (!$shouldSeedDemo) {
+        if (! $shouldSeedDemo) {
             $this->command?->info('Pominięto dane demonstracyjne (środowisko produkcyjne).');
 
             return;

@@ -2,6 +2,7 @@
 
 namespace Database\Factories;
 
+use App\Enums\IncidentCategory;
 use App\Models\Incident;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
@@ -13,7 +14,7 @@ class IncidentFactory extends Factory
     public function definition(): array
     {
         return [
-            'main_category' => fake()->randomElement(Incident::MAIN_CATEGORIES),
+            'main_category' => fake()->randomElement(IncidentCategory::values()),
             'sub_category' => 'Pożar budynku',
             'description' => fake()->sentence(),
             'incident_time' => now(),

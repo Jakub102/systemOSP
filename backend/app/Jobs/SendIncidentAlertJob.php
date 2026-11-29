@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Jobs;
 
 use App\Enums\IncidentStatus;
-use App\Enums\ReadinessStatus;
 use App\Models\FcmToken;
 use App\Models\Incident;
 use App\Models\User;
@@ -17,6 +16,9 @@ use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
 use Illuminate\Support\Facades\Log;
 
+/**
+ * Kolejkowana wysyłka alarmu FCM z ponowieniami (backoff) wyłącznie do gotowych strażaków.
+ */
 class SendIncidentAlertJob implements ShouldQueue
 {
     use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
@@ -39,17 +41,11 @@ class SendIncidentAlertJob implements ShouldQueue
     {
         $incident = Incident::find($this->incidentId);
 
-        if (!$incident || $incident->status !== IncidentStatus::ACTIVE->value) {
+        if (! $incident || $incident->status !== IncidentStatus::ACTIVE->value) {
             return;
         }
 
-        // Wyłącznie aktywni strażacy w gotowości (readiness_status = active), bez konta systemowego.
-        $readyUserIds = User::query()
-            ->when($this->firehouseId, fn ($query) => $query->where('firehouse_id', $this->firehouseId))
-            ->where('is_active', true)
-            ->where('readiness_status', ReadinessStatus::ACTIVE->value)
-            ->whereDoesntHave('roles', fn ($query) => $query->where('name', 'system'))
-            ->pluck('id');
+        $readyUserIds = User::readyFirefighters($this->firehouseId)->pluck('id');
 
         if ($readyUserIds->isEmpty()) {
             Log::warning('Brak strażaków w gotowości dla incydentu.', [

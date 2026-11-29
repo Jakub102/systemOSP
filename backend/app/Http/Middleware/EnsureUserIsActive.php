@@ -13,7 +13,7 @@ class EnsureUserIsActive
         $account = $request->user();
         $user = $account?->user;
 
-        if (!$user || !$user->is_active) {
+        if (! $user || ! $user->is_active) {
             $account?->currentAccessToken()?->delete();
 
             return response()->json([

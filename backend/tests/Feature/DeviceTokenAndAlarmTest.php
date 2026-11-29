@@ -135,7 +135,7 @@ class DeviceTokenAndAlarmTest extends TestCase
                 $serialized = $message->jsonSerialize();
                 $capturedTime = $serialized['data']['incident_time'] ?? null;
 
-                return !isset($serialized['topic']);
+                return ! isset($serialized['topic']);
             })
             ->andReturn(MulticastSendReport::withItems([
                 SendReport::success(

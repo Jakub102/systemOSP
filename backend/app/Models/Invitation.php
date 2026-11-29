@@ -27,12 +27,12 @@ class Invitation extends Model
 
     public function isValid(): bool
     {
-        return !$this->isUsed() && $this->expires_at->isFuture();
+        return ! $this->isUsed() && $this->expires_at->isFuture();
     }
 
     public function isUsed(): bool
     {
-        return !is_null($this->used_at);
+        return ! is_null($this->used_at);
     }
 
     public function user(): HasOne

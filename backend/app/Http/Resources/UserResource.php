@@ -17,6 +17,7 @@ class UserResource extends JsonResource
             'last_name' => $this->last_name,
             'full_name' => "{$this->first_name} {$this->last_name}",
             'phone_number' => $this->phone_number,
+            'address' => new AddressResource($this->resource),
             'readiness_status' => $this->readiness_status,
             'firehouse' => $this->whenLoaded('firehouse', fn () => $this->firehouse ? [
                 'id' => $this->firehouse->id,

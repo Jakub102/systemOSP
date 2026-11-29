@@ -6,7 +6,6 @@ namespace App\Http\Controllers\Api\Incident;
 
 use App\Enums\AttendanceStatus;
 use App\Enums\IncidentStatus;
-use App\Enums\ReadinessStatus;
 use App\Http\Requests\Api\Incident\IncidentRequest;
 use App\Http\Resources\IncidentResource;
 use App\Jobs\SendIncidentAlertJob;
@@ -16,6 +15,9 @@ use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
+/**
+ * Tworzy nowy alarm, przypisuje do niego gotowych strażaków i zleca wysyłkę powiadomień FCM w tle.
+ */
 class AlarmController
 {
     public function __invoke(IncidentRequest $request): IncidentResource
@@ -28,12 +30,7 @@ class AlarmController
         [$incident, $hasReadyFirefighters] = DB::transaction(function () use ($validated, $firehouseId) {
             $incident = Incident::create($validated);
 
-            $readyFirefighterIds = User::query()
-                ->when($firehouseId, fn ($query) => $query->where('firehouse_id', $firehouseId))
-                ->where('is_active', true)
-                ->where('readiness_status', ReadinessStatus::ACTIVE->value)
-                ->whereDoesntHave('roles', fn ($query) => $query->where('name', 'system'))
-                ->pluck('id');
+            $readyFirefighterIds = User::readyFirefighters($firehouseId)->pluck('id');
 
             if ($readyFirefighterIds->isNotEmpty()) {
                 $pivotData = $readyFirefighterIds->mapWithKeys(fn ($userId) => [

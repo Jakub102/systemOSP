@@ -43,7 +43,7 @@ class UserController
         $validated = $request->validated();
         $user = $request->user()?->user;
 
-        if (!$user) {
+        if (! $user) {
             return response()->json([
                 'message' => 'Nie znaleziono profilu strażaka przypisanego do konta.',
             ], 404);

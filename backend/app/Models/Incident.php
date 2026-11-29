@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -9,18 +11,6 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 class Incident extends Model
 {
     use HasFactory;
-
-    public const MAIN_CATEGORIES = ['F', 'LT', 'A', 'M', 'FA'];
-
-    public const CATEGORY_LABELS = [
-        'F'  => 'Pożar',
-        'LT' => 'Miejscowe zagrożenie',
-        'A'  => 'Wypadek',
-        'M'  => 'Zdarzenie medyczne',
-        'FA' => 'Alarm fałszywy',
-    ];
-
-    public const STATUSES = ['ACTIVE', 'END'];
 
     protected $fillable = [
         'external_id',
@@ -57,8 +47,7 @@ class Incident extends Model
     }
 
     /**
-     * Generuje unikalny external_id (np. INC-2026-F-1) odporny na usuwanie rekordów
-     * oraz wyścigi (race conditions) dzięki blokadzie pesymistycznej lockForUpdate().
+     * Generuje kolejny unikalny external_id w formacie INC-ROK-KATEGORIA-NUMER (np. INC-2026-F-1).
      */
     public static function generateNextExternalId(string $mainCategory): string
     {
@@ -76,16 +65,11 @@ class Incident extends Model
         $maxNumber = 0;
         foreach ($existingIds as $existingId) {
             if (is_string($existingId) && preg_match('/^'.preg_quote($prefix, '/').'(\d+)$/', $existingId, $matches)) {
-                $num = (int) $matches[1];
-                if ($num > $maxNumber) {
-                    $maxNumber = $num;
-                }
+                $maxNumber = max($maxNumber, (int) $matches[1]);
             }
         }
 
-        $nextNumber = $maxNumber + 1;
-
-        return "{$prefix}{$nextNumber}";
+        return $prefix.($maxNumber + 1);
     }
 
     public function users(): BelongsToMany

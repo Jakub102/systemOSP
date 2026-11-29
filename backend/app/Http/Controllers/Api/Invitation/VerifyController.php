@@ -16,7 +16,7 @@ class VerifyController
             ->where('token', hash('sha256', $token))
             ->first();
 
-        if (!$invitation || !$invitation->isValid()) {
+        if (! $invitation || ! $invitation->isValid()) {
             return response()->json([
                 'message' => __('invitation.invalid_or_expired'),
             ], 410);

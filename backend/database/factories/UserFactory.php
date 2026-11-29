@@ -20,6 +20,11 @@ class UserFactory extends Factory
             'first_name' => fake()->firstName(),
             'last_name' => fake()->lastName(),
             'phone_number' => fake()->numerify('#########'),
+            'postal_code' => fake()->numerify('81-###'),
+            'city' => 'Gdynia',
+            'street' => fake()->streetName(),
+            'house_number' => (string) fake()->numberBetween(1, 150),
+            'apartment_number' => fake()->optional()->numerify('##'),
             'is_active' => true,
             'readiness_status' => 'active',
         ];

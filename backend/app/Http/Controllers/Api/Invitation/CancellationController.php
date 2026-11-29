@@ -12,7 +12,7 @@ class CancellationController
     {
         $user = $request->user()?->user;
 
-        if (!$user || $invitation->firehouse_id !== $user->firehouse_id) {
+        if (! $user || $invitation->firehouse_id !== $user->firehouse_id) {
             return response()->json([
                 'message' => __('auth.permission'),
             ], 403);

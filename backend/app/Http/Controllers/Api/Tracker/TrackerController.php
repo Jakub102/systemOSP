@@ -19,11 +19,6 @@ class TrackerController
 {
     private const ARRIVAL_RADIUS_METERS = 100;
 
-    public function __invoke(UpdateLocationRequest $request, Incident $incident): JsonResponse
-    {
-        return $this->update($request, $incident);
-    }
-
     /**
      * Zwraca listę aktywnych alarmów dla zalogowanego strażaka
      * wraz z jego aktualnym statusem udziału (pending / accepted / rejected / on_scene).
@@ -32,7 +27,7 @@ class TrackerController
     {
         $user = $request->user()?->user;
 
-        if (!$user) {
+        if (! $user) {
             return response()->json([
                 'message' => 'Nie znaleziono profilu strażaka przypisanego do konta.',
             ], 404);
@@ -74,7 +69,7 @@ class TrackerController
         $account = $request->user()->loadMissing('user.firehouse');
         $user = $account?->user;
 
-        if (!$user) {
+        if (! $user) {
             return response()->json([
                 'message' => 'Nie znaleziono profilu strażaka przypisanego do konta.',
                 'should_stop_tracking' => true,
@@ -151,7 +146,7 @@ class TrackerController
         $account = $request->user()->loadMissing('user.firehouse');
         $user = $account?->user;
 
-        if (!$user) {
+        if (! $user) {
             return response()->json([
                 'message' => 'Nie znaleziono profilu strażaka przypisanego do konta.',
                 'should_stop_tracking' => true,
@@ -169,7 +164,7 @@ class TrackerController
             ->where('user_id', $user->id)
             ->first();
 
-        if (!$existingPivot || $existingPivot->attendance_status === AttendanceStatus::PENDING->value) {
+        if (! $existingPivot || $existingPivot->attendance_status === AttendanceStatus::PENDING->value) {
             return response()->json([
                 'message' => 'Najpierw zadeklaruj udział w zdarzeniu, aby uruchomić śledzenie lokalizacji.',
                 'should_stop_tracking' => true,
@@ -201,7 +196,7 @@ class TrackerController
 
         $firehouse = $user->firehouse ?? Firehouse::first();
 
-        if (!$firehouse) {
+        if (! $firehouse) {
             return response()->json([
                 'message' => 'Brak przypisanej remizy dla użytkownika.',
                 'should_stop_tracking' => true,

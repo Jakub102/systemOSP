@@ -6,9 +6,6 @@ use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
-    /**
-     * Run the migrations.
-     */
     public function up(): void
     {
         Schema::create('incidents', function (Blueprint $table) {
@@ -22,17 +19,20 @@ return new class extends Migration
             $table->string('address', 255);
             $table->decimal('latitude', 10, 8);
             $table->decimal('longitude', 11, 8);
-            
+
             $table->enum('status', ['ACTIVE', 'END'])->default('ACTIVE');
 
             $table->json('raw_payload')->nullable();
+            $table->string('fcm_message_id')->nullable();
+            $table->unsignedInteger('fcm_sent_count')->default(0);
+            $table->timestamp('fcm_dispatched_at')->nullable();
             $table->timestamps();
+
+            $table->index(['status', 'incident_time'], 'incidents_status_time_idx');
+            $table->index(['main_category', 'created_at'], 'incidents_category_created_idx');
         });
     }
 
-    /**
-     * Reverse the migrations.
-     */
     public function down(): void
     {
         Schema::dropIfExists('incidents');
