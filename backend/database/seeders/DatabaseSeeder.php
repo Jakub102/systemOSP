@@ -46,6 +46,7 @@ class DatabaseSeeder extends Seeder
             UserQualificationSeeder::class,
             VehicleSeeder::class,
             EquipmentSeeder::class,
+            AnnouncementSeeder::class,
         ]);
     }
 }

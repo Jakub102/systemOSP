@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Api\Admin\AccountController as AdminAccountController;
+use App\Http\Controllers\Api\Admin\AnnouncementController as AdminAnnouncementController;
 use App\Http\Controllers\Api\Admin\EquipmentController as AdminEquipmentController;
 use App\Http\Controllers\Api\Admin\EquivalentReportController;
 use App\Http\Controllers\Api\Admin\QualificationController as AdminQualificationController;
@@ -47,6 +48,9 @@ Route::middleware(['auth:sanctum', 'active', 'throttle:api'])->group(function ()
     Route::get('/vehicles', [AdminVehicleController::class, 'index']);
     // Podgląd sprzętu jednostki (tylko do odczytu — stan magazynowy, przypisanie do wozów i terminy przeglądów)
     Route::get('/equipment', [AdminEquipmentController::class, 'index']);
+    // Tablica ogłoszeń OSP (tylko do odczytu — przypięte na górze, następnie od najnowszego po najstarsze)
+    Route::get('/announcements', [AdminAnnouncementController::class, 'index']);
+    Route::get('/announcements/{announcement}', [AdminAnnouncementController::class, 'show']);
     // Zmiana gotowości bojowej (active / in_active — gdy in_active, strażak nie dostaje alarmów FCM)
     Route::patch('/me/readiness', [UserController::class, 'updateReadiness']);
     // Rejestracja/aktualizacja tokenu FCM urządzenia do odbioru powiadomień push (wywoływane po login i w onTokenRefresh)
@@ -145,6 +149,12 @@ Route::middleware([
     Route::patch('/equipment/{equipment}', [AdminEquipmentController::class, 'update']);
     // Usunięcie sprzętu z ewidencji
     Route::delete('/equipment/{equipment}', [AdminEquipmentController::class, 'destroy']);
+
+    // Tablica ogłoszeń zarządu (publikowanie, edycja, przypinanie i usuwanie komunikatów)
+    Route::get('/announcements', [AdminAnnouncementController::class, 'index']);
+    Route::post('/announcements', [AdminAnnouncementController::class, 'store']);
+    Route::patch('/announcements/{announcement}', [AdminAnnouncementController::class, 'update']);
+    Route::delete('/announcements/{announcement}', [AdminAnnouncementController::class, 'destroy']);
 });
 
 // -----------------------------------------------------------------------------

@@ -19,4 +19,7 @@ return [
     'equipment_created' => 'Sprzęt został dodany do ewidencji.',
     'equipment_updated' => 'Dane sprzętu zostały zaktualizowane.',
     'equipment_deleted' => 'Sprzęt został usunięty z ewidencji.',
+    'announcement_created' => 'Ogłoszenie zostało opublikowane na tablicy.',
+    'announcement_updated' => 'Ogłoszenie zostało zaktualizowane.',
+    'announcement_deleted' => 'Ogłoszenie zostało usunięte z tablicy.',
 ];
