@@ -149,17 +149,35 @@ class TrackerTest extends TestCase
         $chief->roles()->attach(Role::where('name', 'chief')->firstOrFail()->id);
 
         $incident = Incident::factory()->create(['status' => 'ACTIVE']);
+        $confirmedAt = now()->subMinutes(5);
+        $incident->users()->attach($firefighter->id, [
+            'attendance_status' => 'on_scene',
+            'confirmed_latitude' => 54.52205,
+            'confirmed_longitude' => 18.52505,
+            'confirmed_at' => $confirmedAt,
+        ]);
 
         // Zwykły strażak nie może zamknąć incydentu
         $this->actingAs($firefighterAccount, 'sanctum')
             ->patchJson("/api/incidents/{$incident->id}/close")
             ->assertStatus(403);
 
-        // Naczelnik zamyka incydent
+        // Naczelnik zamyka incydent -> status END + wyczyszczenie GPS (RODO) z zachowaniem statusu do ekwiwalentu
         $this->actingAs($chiefAccount, 'sanctum')
             ->patchJson("/api/incidents/{$incident->id}/close")
             ->assertOk()
             ->assertJsonPath('data.status', 'END');
+
+        $this->assertDatabaseHas('incident_user', [
+            'incident_id' => $incident->id,
+            'user_id' => $firefighter->id,
+            'attendance_status' => 'on_scene',
+            'confirmed_latitude' => null,
+            'confirmed_longitude' => null,
+        ]);
+        $this->assertNotNull(
+            $incident->users()->where('users.id', $firefighter->id)->first()?->pivot?->confirmed_at
+        );
 
         // Ponowne zamknięcie zwraca 409 Conflict
         $this->actingAs($chiefAccount, 'sanctum')

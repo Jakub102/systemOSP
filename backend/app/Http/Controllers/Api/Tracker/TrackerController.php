@@ -53,6 +53,7 @@ class TrackerController
                     'latitude' => $incident->latitude,
                     'longitude' => $incident->longitude,
                     'incident_time' => $incident->incident_time?->toIso8601String(),
+                    'departed_at' => $incident->departed_at?->toIso8601String(),
                     'status' => $incident->status,
                     'my_attendance_status' => $pivot?->attendance_status ?? AttendanceStatus::PENDING->value,
                 ];
@@ -231,6 +232,18 @@ class TrackerController
                 $this->formatTrackingResponse(AttendanceStatus::REJECTED->value, null, null, true),
                 200
             );
+        }
+
+        if ($incident->departed_at !== null) {
+            return response()->json([
+                'message' => 'Wóz wyjechał już z remizy — śledzenie lokalizacji zostało zatrzymane.',
+                ...$this->formatTrackingResponse(
+                    $existingPivot->attendance_status,
+                    $existingPivot->confirmed_latitude !== null ? (float) $existingPivot->confirmed_latitude : null,
+                    $existingPivot->confirmed_longitude !== null ? (float) $existingPivot->confirmed_longitude : null,
+                    true
+                ),
+            ], 200);
         }
 
         $validated = $request->validated();

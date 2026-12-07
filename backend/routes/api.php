@@ -13,7 +13,9 @@ use App\Http\Controllers\Api\Auth\UserController;
 use App\Http\Controllers\Api\Device\DeviceTokenController;
 use App\Http\Controllers\Api\Incident\AlarmController;
 use App\Http\Controllers\Api\Incident\CloseIncidentController;
+use App\Http\Controllers\Api\Incident\MarkVehicleDepartedController;
 use App\Http\Controllers\Api\Invitation\CancellationController as CancelInvitationController;
+use App\Http\Controllers\Api\Invitation\IndexController as IndexInvitationController;
 use App\Http\Controllers\Api\Invitation\StoreController as StoreInvitationController;
 use App\Http\Controllers\Api\Invitation\VerifyController as VerifyInvitationController;
 use App\Http\Controllers\Api\Tracker\TrackerController;
@@ -81,6 +83,16 @@ Route::middleware(['auth:sanctum', 'active', 'throttle:tracking'])->group(functi
 // -----------------------------------------------------------------------------
 // 4. Zarząd OSP — zaproszenia oraz zarządzanie kontami strażaków
 // -----------------------------------------------------------------------------
+Route::middleware([
+    'auth:sanctum',
+    'active',
+    'throttle:api',
+    'role:admin,president,vicepresident,chief,chiefassistent,quartermaster,treasurer',
+])->group(function () {
+    // Lista aktywnych, niewykorzystanych zaproszeń w jednostce (?include_expired=1 uwzględnia wygasłe)
+    Route::get('/invitations', IndexInvitationController::class);
+});
+
 Route::middleware([
     'auth:sanctum',
     'active',
@@ -182,7 +194,7 @@ Route::middleware([
 });
 
 // -----------------------------------------------------------------------------
-// 6. Zamykanie aktywnego zdarzenia i raporty ekwiwalentu pieniężnego (JSON / PDF)
+// 6. Obsługa aktywnego zdarzenia (wyjazd wozu, zamknięcie) i raporty ekwiwalentu (JSON / PDF)
 // -----------------------------------------------------------------------------
 Route::middleware([
     'auth:sanctum',
@@ -190,8 +202,20 @@ Route::middleware([
     'throttle:api',
     'role:system,admin,chief,chiefassistent,captain,president',
 ])->group(function () {
-    // Zmiana statusu zdarzenia na END oraz zapisanie czasu zakończenia ended_at (znika z /incidents/my i zatrzymuje tracking GPS)
+    // Oznaczenie wyjazdu wozu z remizy (departed_at) + push FCM „wóz wyjechał” do strażaków w drodze / pending (limit 5/min)
+    Route::post('/incidents/{incident}/departed', MarkVehicleDepartedController::class)->middleware('throttle:5,1');
+    // Zmiana statusu zdarzenia na END, zapis ended_at i wyczyszczenie współrzędnych GPS (RODO)
     Route::patch('/incidents/{incident}/close', CloseIncidentController::class);
+});
+
+Route::middleware([
+    'auth:sanctum',
+    'active',
+    'throttle:api',
+    'role:system,admin,president,vicepresident,chief,chiefassistent,quartermaster,treasurer,captain',
+])->prefix('admin')->group(function () {
+    // Lista zdarzeń (współrzędne, opis, czas trwania, liczba uczestników) — również dla ekranu systemowego w remizie
+    Route::get('/incidents', [EquivalentReportController::class, 'incidents']);
 });
 
 Route::middleware([
@@ -200,8 +224,6 @@ Route::middleware([
     'throttle:api',
     'role:admin,president,vicepresident,chief,chiefassistent,quartermaster,treasurer,captain',
 ])->prefix('admin')->group(function () {
-    // Lista zdarzeń z czasem trwania do powrotu, liczbą rozpoczętych godzin i liczbą uczestników
-    Route::get('/incidents', [EquivalentReportController::class, 'incidents']);
     // Zbiorcze zestawienie do wypłaty ekwiwalentu za okres (filtry: from, to, hourly_rate, user_id)
     Route::get('/reports/equivalent', [EquivalentReportController::class, 'period']);
     // Eksport zbiorczego zestawienia ekwiwalentu za okres do pliku PDF (?inline=1 otwiera w przeglądarce)

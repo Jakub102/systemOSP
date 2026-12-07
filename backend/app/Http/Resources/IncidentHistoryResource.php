@@ -25,6 +25,7 @@ class IncidentHistoryResource extends JsonResource
             'latitude' => $this->latitude,
             'longitude' => $this->longitude,
             'incident_time' => $this->incident_time?->toIso8601String(),
+            'departed_at' => $this->departed_at?->toIso8601String(),
             'ended_at' => $this->ended_at?->toIso8601String(),
             'status' => $this->status,
             'my_attendance_status' => $pivot?->attendance_status ?? AttendanceStatus::PENDING->value,

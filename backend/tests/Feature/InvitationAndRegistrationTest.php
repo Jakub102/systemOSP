@@ -123,4 +123,78 @@ class InvitationAndRegistrationTest extends TestCase
             ])
             ->assertStatus(422);
     }
+
+    public function test_board_can_list_pending_invitations_for_own_firehouse_only(): void
+    {
+        $firehouseA = Firehouse::factory()->create(['name' => 'OSP Gdynia']);
+        $firehouseB = Firehouse::factory()->create(['name' => 'OSP Sopot']);
+        $firefighterRole = Role::where('name', 'firefighter')->firstOrFail();
+
+        $adminAccount = Account::factory()->create();
+        $adminUser = User::factory()->create(['account_id' => $adminAccount->id, 'firehouse_id' => $firehouseA->id]);
+        $adminUser->roles()->attach(Role::where('name', 'admin')->firstOrFail()->id);
+
+        $regularAccount = Account::factory()->create();
+        $regularUser = User::factory()->create(['account_id' => $regularAccount->id, 'firehouse_id' => $firehouseA->id]);
+        $regularUser->roles()->attach($firefighterRole->id);
+
+        // Aktywne zaproszenie z własnej jednostki -> WIDOCZNE
+        $active = Invitation::create([
+            'email' => 'aktywny@osp.pl',
+            'token' => hash('sha256', 'tok-1'),
+            'role_id' => $firefighterRole->id,
+            'firehouse_id' => $firehouseA->id,
+            'expires_at' => now()->addHours(24),
+        ]);
+
+        // Wygasłe z własnej jednostki -> domyślnie ukryte, widoczne z ?include_expired=1
+        Invitation::create([
+            'email' => 'wygasly@osp.pl',
+            'token' => hash('sha256', 'tok-2'),
+            'role_id' => $firefighterRole->id,
+            'firehouse_id' => $firehouseA->id,
+            'expires_at' => now()->subHour(),
+        ]);
+
+        // Wykorzystane -> ZAWSZE ukryte
+        Invitation::create([
+            'email' => 'uzyty@osp.pl',
+            'token' => hash('sha256', 'tok-3'),
+            'role_id' => $firefighterRole->id,
+            'firehouse_id' => $firehouseA->id,
+            'expires_at' => now()->addHours(24),
+            'used_at' => now(),
+        ]);
+
+        // Inna jednostka OSP -> ZAWSZE ukryte
+        Invitation::create([
+            'email' => 'obcy@osp.pl',
+            'token' => hash('sha256', 'tok-4'),
+            'role_id' => $firefighterRole->id,
+            'firehouse_id' => $firehouseB->id,
+            'expires_at' => now()->addHours(24),
+        ]);
+
+        // Zwykły strażak -> 403
+        $this->actingAs($regularAccount, 'sanctum')
+            ->getJson('/api/invitations')
+            ->assertStatus(403);
+
+        // Zarząd widzi aktywne zaproszenie z polami wymaganymi przez panel
+        $this->actingAs($adminAccount, 'sanctum')
+            ->getJson('/api/invitations')
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.id', $active->id)
+            ->assertJsonPath('data.0.email', 'aktywny@osp.pl')
+            ->assertJsonPath('data.0.role_id', $firefighterRole->id)
+            ->assertJsonPath('data.0.role_name', 'Strażak')
+            ->assertJsonStructure(['data' => [['id', 'email', 'role_id', 'role_name', 'expires_at', 'created_at']]]);
+
+        // Z include_expired=1 widać aktywne + wygasłe (2)
+        $this->actingAs($adminAccount, 'sanctum')
+            ->getJson('/api/invitations?include_expired=1')
+            ->assertOk()
+            ->assertJsonCount(2, 'data');
+    }
 }

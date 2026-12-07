@@ -19,6 +19,7 @@ class Incident extends Model
         'sub_category',
         'description',
         'incident_time',
+        'departed_at',
         'ended_at',
         'address',
         'latitude',
@@ -32,6 +33,7 @@ class Incident extends Model
 
     protected $casts = [
         'incident_time' => 'datetime',
+        'departed_at' => 'datetime',
         'ended_at' => 'datetime',
         'latitude' => 'float',
         'longitude' => 'float',

@@ -186,5 +186,17 @@ class EquivalentReportTest extends TestCase
                     'incident_time',
                 ]],
             ]);
+
+        // Konto system w remizie ma dostęp do listy zdarzeń, ale nie do raportów finansowych ekwiwalentu
+        $systemAccount = Account::where('email', 'system@vfd.pl')->firstOrFail();
+
+        $this->actingAs($systemAccount, 'sanctum')
+            ->getJson('/api/admin/incidents?status=ACTIVE')
+            ->assertOk()
+            ->assertJsonCount(3, 'data');
+
+        $this->actingAs($systemAccount, 'sanctum')
+            ->getJson('/api/admin/reports/equivalent')
+            ->assertStatus(403);
     }
 }

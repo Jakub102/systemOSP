@@ -15,6 +15,7 @@ return new class extends Migration
             $table->string('sub_category', 100);
             $table->text('description')->nullable();
             $table->timestamp('incident_time');
+            $table->timestamp('departed_at')->nullable();
             $table->timestamp('ended_at')->nullable();
 
             $table->string('address', 255);
