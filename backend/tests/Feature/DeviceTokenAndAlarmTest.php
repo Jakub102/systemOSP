@@ -125,17 +125,16 @@ class DeviceTokenAndAlarmTest extends TestCase
 
         // Mock Firebase Messaging::sendMulticast
         $capturedTokens = [];
-        $capturedTime = null;
+        $capturedPayload = [];
 
         $messagingMock = Mockery::mock(Messaging::class);
         $messagingMock->shouldReceive('sendMulticast')
             ->once()
-            ->withArgs(function (CloudMessage $message, array $tokens) use (&$capturedTokens, &$capturedTime) {
+            ->withArgs(function (CloudMessage $message, array $tokens) use (&$capturedTokens, &$capturedPayload) {
                 $capturedTokens = $tokens;
-                $serialized = $message->jsonSerialize();
-                $capturedTime = $serialized['data']['incident_time'] ?? null;
+                $capturedPayload = $message->jsonSerialize();
 
-                return ! isset($serialized['topic']);
+                return ! isset($capturedPayload['topic']);
             })
             ->andReturn(MulticastSendReport::withItems([
                 SendReport::success(
@@ -176,8 +175,18 @@ class DeviceTokenAndAlarmTest extends TestCase
         // Wyłącznie tokeny gotowego, aktywnego strażaka
         $this->assertEqualsCanonicalizing(['token-ready-valid', 'token-ready-stale'], $capturedTokens);
 
-        // Czas w powiadomieniu skonwertowany do strefy Europe/Warsaw (UTC+2 w czerwcu)
-        $this->assertSame('15.06.2026 12:00', $capturedTime);
+        // Wiadomość FCM jest czystym data-only (bez bloku notification i android.notification) z wysokim priorytetem
+        $this->assertArrayNotHasKey('notification', $capturedPayload);
+        $this->assertSame('high', $capturedPayload['android']['priority'] ?? null);
+        $this->assertArrayNotHasKey('notification', $capturedPayload['android'] ?? []);
+
+        // Pola data zgodne z aplikacją mobilną + czas w strefie Europe/Warsaw (UTC+2 w czerwcu)
+        $this->assertSame('alarm', $capturedPayload['data']['type'] ?? null);
+        $this->assertSame('15.06.2026 12:00', $capturedPayload['data']['incident_time'] ?? null);
+        $this->assertSame((string) $firehouse->latitude, $capturedPayload['data']['stationLat'] ?? null);
+        $this->assertSame((string) $firehouse->longitude, $capturedPayload['data']['stationLng'] ?? null);
+        $this->assertNotEmpty($capturedPayload['data']['title'] ?? null);
+        $this->assertNotEmpty($capturedPayload['data']['body'] ?? null);
 
         // Wygasły token został automatycznie usunięty, poprawny został
         $this->assertDatabaseMissing('fcm_tokens', ['token' => 'token-ready-stale']);

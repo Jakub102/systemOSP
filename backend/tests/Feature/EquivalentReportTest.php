@@ -167,5 +167,24 @@ class EquivalentReportTest extends TestCase
             ->getJson('/api/admin/reports/equivalent?hourly_rate=35')
             ->assertOk()
             ->assertJsonPath('data.summary.incidents_count', 4);
+
+        $this->actingAs($adminAccount, 'sanctum')
+            ->getJson('/api/admin/incidents?status=ACTIVE')
+            ->assertOk()
+            ->assertJsonCount(3, 'data')
+            ->assertJsonStructure([
+                'data' => [[
+                    'id',
+                    'external_id',
+                    'main_category',
+                    'sub_category',
+                    'description',
+                    'address',
+                    'latitude',
+                    'longitude',
+                    'status',
+                    'incident_time',
+                ]],
+            ]);
     }
 }

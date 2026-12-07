@@ -60,6 +60,8 @@ Route::middleware(['auth:sanctum', 'active', 'throttle:api'])->group(function ()
 
     // Lista aktywnych alarmów wraz ze statusem udziału zalogowanego strażaka
     Route::get('/incidents/my', [TrackerController::class, 'myIncidents']);
+    // Paginowana historia alarmów zalogowanego strażaka (filtry: status, attendance_status, per_page)
+    Route::get('/incidents/history', [TrackerController::class, 'history']);
     // Deklaracja udziału w alarmie (accepted / rejected / on_scene)
     Route::post('/incidents/{incident}/respond', [TrackerController::class, 'respond']);
     Route::patch('/incidents/{incident}/respond', [TrackerController::class, 'respond']);
@@ -158,7 +160,7 @@ Route::middleware([
 });
 
 // -----------------------------------------------------------------------------
-// 5. Urządzenie systemowe w remizie (wywoływanie alarmów i podgląd mapy dojazdu)
+// 5. Urządzenie systemowe w remizie (wywoływanie alarmów) i podgląd mapy dojazdu
 // -----------------------------------------------------------------------------
 Route::middleware([
     'auth:sanctum',
@@ -167,7 +169,14 @@ Route::middleware([
 ])->group(function () {
     // Utworzenie nowego alarmu (status ACTIVE), przypisanie gotowych strażaków i kolejkowana wysyłka FCM sendMulticast (limit 5/min)
     Route::post('/incident/new', AlarmController::class)->middleware('throttle:5,1');
-    // Podgląd zdarzenia i pozycji GPS strażaków jadących/obecnych na ekranie w remizie (polling do 180/min)
+});
+
+Route::middleware([
+    'auth:sanctum',
+    'active',
+    'role:system,admin,president,vicepresident,chief,chiefassistent,quartermaster,treasurer,captain',
+])->group(function () {
+    // Podgląd zdarzenia i pozycji GPS strażaków jadących/obecnych na ekranie w remizie oraz w panelu zarządu/kadry (polling do 180/min)
     Route::get('/incidents/{incident}/location', [TrackerController::class, 'show'])
         ->middleware('throttle:system-polling');
 });

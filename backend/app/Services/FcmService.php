@@ -6,12 +6,12 @@ namespace App\Services;
 
 use App\Enums\IncidentCategory;
 use App\Models\FcmToken;
+use App\Models\Firehouse;
 use App\Models\Incident;
 use Illuminate\Support\Facades\Log;
 use Kreait\Firebase\Contract\Messaging;
 use Kreait\Firebase\Messaging\AndroidConfig;
 use Kreait\Firebase\Messaging\CloudMessage;
-use Kreait\Firebase\Messaging\Notification;
 
 class FcmService
 {
@@ -20,8 +20,11 @@ class FcmService
     public function __construct(protected Messaging $messaging) {}
 
     /**
-     * Wysyła alarm FCM przez sendMulticast() wyłącznie na podane tokeny urządzeń
-     * (strażaków w gotowości). Automatycznie usuwa z bazy wygasłe/nieprawidłowe tokeny.
+     * Wysyła alarm FCM jako wiadomość data-only (wysoki priorytet Androida, bez bloku notification)
+     * przez sendMulticast() wyłącznie na podane tokeny urządzeń (strażaków w gotowości).
+     * Brak bloku notification gwarantuje, że na Androidzie powiadomienie wyświetli aplikacja
+     * mobilna na własnym kanale alarmowym (osp-alarm-v4 + syrena) bez dublowania.
+     * Automatycznie usuwa z bazy wygasłe/nieprawidłowe tokeny.
      *
      * @param  list<string>  $tokens
      * @return array{
@@ -31,7 +34,7 @@ class FcmService
      *     first_message_id: ?string
      * }
      */
-    public function sendIncidentAlert(Incident $incident, array $tokens): array
+    public function sendIncidentAlert(Incident $incident, array $tokens, ?Firehouse $firehouse = null): array
     {
         $tokens = array_values(array_unique(array_filter($tokens, static fn ($token): bool => is_string($token) && $token !== '')));
 
@@ -60,28 +63,31 @@ class FcmService
 
         $body = "Adres: {$incident->address}\nCzas: {$timeFormatted}\nOpis: {$incident->description}";
 
+        $firehouse ??= Firehouse::first();
+
         $dataPayload = [
+            'type' => 'alarm',
+            'title' => $title,
+            'body' => $body,
             'incident_id' => (string) $incident->id,
             'external_id' => (string) $incident->external_id,
             'main_category' => (string) $incident->main_category,
             'category_name' => (string) $categoryName,
-            'sub_category' => (string) $incident->sub_category,
-            'description' => (string) $incident->description,
+            'sub_category' => (string) ($incident->sub_category ?? ''),
+            'description' => (string) ($incident->description ?? ''),
             'incident_time' => (string) $timeFormatted,
-            'address' => (string) $incident->address,
+            'address' => (string) ($incident->address ?? ''),
+            'latitude' => $incident->latitude !== null ? (string) $incident->latitude : '',
+            'longitude' => $incident->longitude !== null ? (string) $incident->longitude : '',
+            'stationLat' => $firehouse?->latitude !== null ? (string) $firehouse->latitude : '',
+            'stationLng' => $firehouse?->longitude !== null ? (string) $firehouse->longitude : '',
         ];
 
         $androidConfig = AndroidConfig::fromArray([
             'priority' => 'high',
-            'notification' => [
-                'sound' => 'alarm_siren',
-                'channel_id' => 'emergency_alarm_channel',
-                'visibility' => 'PUBLIC',
-            ],
         ]);
 
         $message = CloudMessage::new()
-            ->withNotification(Notification::create($title, $body))
             ->withData($dataPayload)
             ->withAndroidConfig($androidConfig);
 

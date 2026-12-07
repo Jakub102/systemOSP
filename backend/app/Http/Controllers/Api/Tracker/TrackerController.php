@@ -8,12 +8,14 @@ use App\Enums\AttendanceStatus;
 use App\Enums\IncidentStatus;
 use App\Http\Requests\Api\Incident\RespondIncidentRequest;
 use App\Http\Requests\Api\Incident\UpdateLocationRequest;
+use App\Http\Resources\IncidentHistoryResource;
 use App\Models\Firehouse;
 use App\Models\Incident;
 use App\Models\IncidentUser;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 
 class TrackerController
 {
@@ -59,6 +61,47 @@ class TrackerController
         return response()->json([
             'data' => $incidents,
         ], 200);
+    }
+
+    /**
+     * Zwraca paginowaną historię alarmów zalogowanego strażaka (od najnowszego)
+     * wraz z jego odpowiedzią (pending / accepted / rejected / on_scene).
+     * Opcjonalne filtry: status (ACTIVE|END), attendance_status, per_page.
+     */
+    public function history(Request $request): AnonymousResourceCollection|JsonResponse
+    {
+        $user = $request->user()?->user;
+
+        if (! $user) {
+            return response()->json([
+                'message' => 'Nie znaleziono profilu strażaka przypisanego do konta.',
+            ], 404);
+        }
+
+        $perPage = min(max($request->integer('per_page', 20), 1), 100);
+        $statusFilter = IncidentStatus::tryFrom(strtoupper(trim((string) $request->input('status', ''))));
+        $attendanceFilter = AttendanceStatus::tryFrom(strtolower(trim((string) $request->input('attendance_status', ''))));
+
+        $query = Incident::query()
+            ->whereHas('users', function ($q) use ($user, $attendanceFilter): void {
+                $q->where('users.id', $user->id);
+
+                if ($attendanceFilter !== null) {
+                    $q->where('incident_user.attendance_status', $attendanceFilter->value);
+                }
+            })
+            ->with(['users' => fn ($q) => $q->where('users.id', $user->id)]);
+
+        if ($statusFilter !== null) {
+            $query->where('status', $statusFilter->value);
+        }
+
+        $incidents = $query
+            ->latest('incident_time')
+            ->latest('id')
+            ->paginate($perPage);
+
+        return IncidentHistoryResource::collection($incidents);
     }
 
     /**

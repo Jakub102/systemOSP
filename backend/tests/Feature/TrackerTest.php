@@ -89,13 +89,29 @@ class TrackerTest extends TestCase
             ->assertJsonMissingPath('first_name')
             ->assertJsonMissingPath('roles');
 
-        // 3. System widzi strażaka na mapie wraz z confirmed_at (świeżość sygnału GPS)
+        // 3. System oraz kadra/zarząd widzą strażaka na mapie wraz z confirmed_at (zwykły strażak dostaje 403)
         $this->actingAs($systemAccount, 'sanctum')
             ->getJson("/api/incidents/{$incident->id}/location")
             ->assertOk()
             ->assertJsonCount(1, 'data.users')
             ->assertJsonPath('data.users.0.attendance_status', 'accepted')
             ->assertJsonStructure(['data' => ['users' => [['first_name', 'last_name', 'full_name', 'roles', 'attendance_status', 'latitude', 'longitude', 'confirmed_at']]]]);
+
+        $adminAccount = Account::factory()->create();
+        $adminUser = User::factory()->create([
+            'account_id' => $adminAccount->id,
+            'firehouse_id' => $firehouse->id,
+        ]);
+        $adminUser->roles()->attach(Role::where('name', 'admin')->firstOrFail()->id);
+
+        $this->actingAs($adminAccount, 'sanctum')
+            ->getJson("/api/incidents/{$incident->id}/location")
+            ->assertOk()
+            ->assertJsonCount(1, 'data.users');
+
+        $this->actingAs($firefighterAccount, 'sanctum')
+            ->getJson("/api/incidents/{$incident->id}/location")
+            ->assertStatus(403);
 
         // 3b. Lista aktywnych alarmów dla strażaka zawiera współrzędne zdarzenia
         $this->actingAs($firefighterAccount, 'sanctum')
@@ -163,5 +179,106 @@ class TrackerTest extends TestCase
             ])
             ->assertOk()
             ->assertJsonPath('should_stop_tracking', true);
+    }
+
+    public function test_firefighter_can_fetch_paginated_alarm_history_with_filters(): void
+    {
+        $firehouse = Firehouse::factory()->create();
+        $firefighterRole = Role::where('name', 'firefighter')->firstOrFail();
+
+        $account = Account::factory()->create();
+        $firefighter = User::factory()->create([
+            'account_id' => $account->id,
+            'firehouse_id' => $firehouse->id,
+        ]);
+        $firefighter->roles()->attach($firefighterRole->id);
+
+        $otherUser = User::factory()->create(['firehouse_id' => $firehouse->id]);
+        $otherUser->roles()->attach($firefighterRole->id);
+
+        $olderEnded = Incident::factory()->create([
+            'main_category' => 'F',
+            'sub_category' => 'Pożar lasu',
+            'incident_time' => now()->subDays(2),
+            'ended_at' => now()->subDays(2)->addHours(2),
+            'status' => 'END',
+        ]);
+        $olderEnded->users()->attach($firefighter->id, [
+            'attendance_status' => 'on_scene',
+            'confirmed_at' => now()->subDays(2)->addMinutes(4),
+        ]);
+
+        $recentEnded = Incident::factory()->create([
+            'main_category' => 'LT',
+            'sub_category' => 'Wypadek drogowy',
+            'incident_time' => now()->subDay(),
+            'ended_at' => now()->subDay()->addHour(),
+            'status' => 'END',
+        ]);
+        $recentEnded->users()->attach($firefighter->id, [
+            'attendance_status' => 'rejected',
+            'confirmed_at' => now()->subDay()->addMinutes(2),
+        ]);
+
+        $newestActive = Incident::factory()->create([
+            'main_category' => 'F',
+            'sub_category' => 'Pożar budynku',
+            'incident_time' => now()->subHour(),
+            'ended_at' => null,
+            'status' => 'ACTIVE',
+        ]);
+        $newestActive->users()->attach($firefighter->id, [
+            'attendance_status' => 'pending',
+        ]);
+
+        // Zdarzenie innego strażaka — nie powinno pojawić się w historii zalogowanego
+        $unrelated = Incident::factory()->create([
+            'incident_time' => now()->subMinutes(10),
+            'status' => 'END',
+        ]);
+        $unrelated->users()->attach($otherUser->id, [
+            'attendance_status' => 'on_scene',
+        ]);
+
+        // Pełna historia posortowana od najnowszego po najstarsze
+        $this->actingAs($account, 'sanctum')
+            ->getJson('/api/incidents/history')
+            ->assertOk()
+            ->assertJsonCount(3, 'data')
+            ->assertJsonPath('meta.total', 3)
+            ->assertJsonPath('data.0.id', $newestActive->id)
+            ->assertJsonPath('data.0.my_attendance_status', 'pending')
+            ->assertJsonPath('data.0.category_name', 'Pożar')
+            ->assertJsonPath('data.1.id', $recentEnded->id)
+            ->assertJsonPath('data.1.my_attendance_status', 'rejected')
+            ->assertJsonPath('data.1.category_name', 'Miejscowe zagrożenie')
+            ->assertJsonPath('data.2.id', $olderEnded->id)
+            ->assertJsonPath('data.2.my_attendance_status', 'on_scene')
+            ->assertJsonStructure([
+                'data' => [[
+                    'id',
+                    'external_id',
+                    'main_category',
+                    'category_name',
+                    'sub_category',
+                    'description',
+                    'address',
+                    'latitude',
+                    'longitude',
+                    'incident_time',
+                    'ended_at',
+                    'status',
+                    'my_attendance_status',
+                    'confirmed_at',
+                ]],
+                'meta' => ['current_page', 'last_page', 'per_page', 'total'],
+            ]);
+
+        // Filtrowanie po statusie i odpowiedzi
+        $this->actingAs($account, 'sanctum')
+            ->getJson('/api/incidents/history?status=END&attendance_status=on_scene')
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.id', $olderEnded->id);
     }
 }

@@ -6,6 +6,7 @@ namespace App\Jobs;
 
 use App\Enums\IncidentStatus;
 use App\Models\FcmToken;
+use App\Models\Firehouse;
 use App\Models\Incident;
 use App\Models\User;
 use App\Services\FcmService;
@@ -60,7 +61,11 @@ class SendIncidentAlertJob implements ShouldQueue
             ->pluck('token')
             ->all();
 
-        $result = $fcmService->sendIncidentAlert($incident, $tokens);
+        $firehouse = $this->firehouseId
+            ? Firehouse::find($this->firehouseId)
+            : Firehouse::first();
+
+        $result = $fcmService->sendIncidentAlert($incident, $tokens, $firehouse);
 
         $incident->update([
             'fcm_message_id' => $result['first_message_id'],
