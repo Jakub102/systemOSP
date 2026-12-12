@@ -8,21 +8,18 @@ use App\Enums\AttendanceStatus;
 use App\Enums\IncidentStatus;
 use App\Http\Requests\Api\Incident\RespondIncidentRequest;
 use App\Http\Requests\Api\Incident\UpdateLocationRequest;
+use App\Http\Resources\IncidentHistoryResource;
 use App\Models\Firehouse;
 use App\Models\Incident;
 use App\Models\IncidentUser;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 
 class TrackerController
 {
     private const ARRIVAL_RADIUS_METERS = 100;
-
-    public function __invoke(UpdateLocationRequest $request, Incident $incident): JsonResponse
-    {
-        return $this->update($request, $incident);
-    }
 
     /**
      * Zwraca listę aktywnych alarmów dla zalogowanego strażaka
@@ -32,7 +29,7 @@ class TrackerController
     {
         $user = $request->user()?->user;
 
-        if (!$user) {
+        if (! $user) {
             return response()->json([
                 'message' => 'Nie znaleziono profilu strażaka przypisanego do konta.',
             ], 404);
@@ -56,6 +53,7 @@ class TrackerController
                     'latitude' => $incident->latitude,
                     'longitude' => $incident->longitude,
                     'incident_time' => $incident->incident_time?->toIso8601String(),
+                    'departed_at' => $incident->departed_at?->toIso8601String(),
                     'status' => $incident->status,
                     'my_attendance_status' => $pivot?->attendance_status ?? AttendanceStatus::PENDING->value,
                 ];
@@ -67,6 +65,47 @@ class TrackerController
     }
 
     /**
+     * Zwraca paginowaną historię alarmów zalogowanego strażaka (od najnowszego)
+     * wraz z jego odpowiedzią (pending / accepted / rejected / on_scene).
+     * Opcjonalne filtry: status (ACTIVE|END), attendance_status, per_page.
+     */
+    public function history(Request $request): AnonymousResourceCollection|JsonResponse
+    {
+        $user = $request->user()?->user;
+
+        if (! $user) {
+            return response()->json([
+                'message' => 'Nie znaleziono profilu strażaka przypisanego do konta.',
+            ], 404);
+        }
+
+        $perPage = min(max($request->integer('per_page', 20), 1), 100);
+        $statusFilter = IncidentStatus::tryFrom(strtoupper(trim((string) $request->input('status', ''))));
+        $attendanceFilter = AttendanceStatus::tryFrom(strtolower(trim((string) $request->input('attendance_status', ''))));
+
+        $query = Incident::query()
+            ->whereHas('users', function ($q) use ($user, $attendanceFilter): void {
+                $q->where('users.id', $user->id);
+
+                if ($attendanceFilter !== null) {
+                    $q->where('incident_user.attendance_status', $attendanceFilter->value);
+                }
+            })
+            ->with(['users' => fn ($q) => $q->where('users.id', $user->id)]);
+
+        if ($statusFilter !== null) {
+            $query->where('status', $statusFilter->value);
+        }
+
+        $incidents = $query
+            ->latest('incident_time')
+            ->latest('id')
+            ->paginate($perPage);
+
+        return IncidentHistoryResource::collection($incidents);
+    }
+
+    /**
      * Odbiera deklarację udziału w zdarzeniu z aplikacji mobilnej ("accepted" / "rejected" / "on_scene").
      */
     public function respond(RespondIncidentRequest $request, Incident $incident): JsonResponse
@@ -74,7 +113,7 @@ class TrackerController
         $account = $request->user()->loadMissing('user.firehouse');
         $user = $account?->user;
 
-        if (!$user) {
+        if (! $user) {
             return response()->json([
                 'message' => 'Nie znaleziono profilu strażaka przypisanego do konta.',
                 'should_stop_tracking' => true,
@@ -151,7 +190,7 @@ class TrackerController
         $account = $request->user()->loadMissing('user.firehouse');
         $user = $account?->user;
 
-        if (!$user) {
+        if (! $user) {
             return response()->json([
                 'message' => 'Nie znaleziono profilu strażaka przypisanego do konta.',
                 'should_stop_tracking' => true,
@@ -169,7 +208,7 @@ class TrackerController
             ->where('user_id', $user->id)
             ->first();
 
-        if (!$existingPivot || $existingPivot->attendance_status === AttendanceStatus::PENDING->value) {
+        if (! $existingPivot || $existingPivot->attendance_status === AttendanceStatus::PENDING->value) {
             return response()->json([
                 'message' => 'Najpierw zadeklaruj udział w zdarzeniu, aby uruchomić śledzenie lokalizacji.',
                 'should_stop_tracking' => true,
@@ -195,13 +234,25 @@ class TrackerController
             );
         }
 
+        if ($incident->departed_at !== null) {
+            return response()->json([
+                'message' => 'Wóz wyjechał już z remizy — śledzenie lokalizacji zostało zatrzymane.',
+                ...$this->formatTrackingResponse(
+                    $existingPivot->attendance_status,
+                    $existingPivot->confirmed_latitude !== null ? (float) $existingPivot->confirmed_latitude : null,
+                    $existingPivot->confirmed_longitude !== null ? (float) $existingPivot->confirmed_longitude : null,
+                    true
+                ),
+            ], 200);
+        }
+
         $validated = $request->validated();
         $userLat = (float) $validated['latitude'];
         $userLng = (float) $validated['longitude'];
 
         $firehouse = $user->firehouse ?? Firehouse::first();
 
-        if (!$firehouse) {
+        if (! $firehouse) {
             return response()->json([
                 'message' => 'Brak przypisanej remizy dla użytkownika.',
                 'should_stop_tracking' => true,

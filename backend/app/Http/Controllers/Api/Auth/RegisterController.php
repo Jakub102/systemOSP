@@ -28,7 +28,7 @@ class RegisterController
                 ->lockForUpdate()
                 ->first();
 
-            if (!$invitation || !$invitation->isValid()) {
+            if (! $invitation || ! $invitation->isValid()) {
                 throw ValidationException::withMessages(['token' => [__('auth.token')]]);
             }
 
@@ -49,6 +49,11 @@ class RegisterController
                 'first_name' => $data['first_name'],
                 'last_name' => $data['last_name'],
                 'phone_number' => $data['phone_number'],
+                'postal_code' => $data['postal_code'] ?? null,
+                'city' => $data['city'] ?? null,
+                'street' => $data['street'] ?? null,
+                'house_number' => $data['house_number'] ?? null,
+                'apartment_number' => $data['apartment_number'] ?? null,
                 'firehouse_id' => $invitation->firehouse_id,
                 'is_active' => true,
                 'readiness_status' => ReadinessStatus::ACTIVE->value,
