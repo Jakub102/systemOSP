@@ -6,8 +6,11 @@ import {
   AlertTriangle,
   Navigation,
   LogOut,
+  Sun,
+  Moon,
 } from 'lucide-react';
 import type { AuthUser } from '../api';
+import type { ThemeMode } from '../types';
 
 export interface SidebarProps {
   currentUser: AuthUser;
@@ -16,6 +19,8 @@ export interface SidebarProps {
   usersCount: number;
   incidentsCount: number;
   activeIncidentsCount: number;
+  theme: ThemeMode;
+  onSetTheme: (mode: ThemeMode) => void;
   onLogout: () => void;
   onClearSearch: () => void;
 }
@@ -27,6 +32,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
   usersCount,
   incidentsCount,
   activeIncidentsCount,
+  theme,
+  onSetTheme,
   onLogout,
   onClearSearch,
 }) => {
@@ -89,7 +96,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
           className={`nav-item ${activeTab === 'map' ? 'nav-item-active' : ''}`}
         >
           <div className="nav-item-label">
-            <Navigation className="w-4 h-4 text-red-600" />
+            <Navigation className="w-4 h-4 text-red-500 dark:text-red-400" />
             <span>Mapa Operacyjna GPS</span>
           </div>
           {activeIncidentsCount > 0 ? (
@@ -105,6 +112,27 @@ export const Sidebar: React.FC<SidebarProps> = ({
       </nav>
 
       <div className="sidebar-foot">
+        <div className="theme-switch" role="group" aria-label="Wybór motywu">
+          <button
+            type="button"
+            onClick={() => onSetTheme('light')}
+            className={`theme-switch-btn ${theme === 'light' ? 'theme-switch-btn-active' : ''}`}
+            title="Przełącz na motyw jasny"
+          >
+            <Sun className="w-3 h-3 text-amber-300" />
+            <span>Jasny</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => onSetTheme('dark')}
+            className={`theme-switch-btn ${theme === 'dark' ? 'theme-switch-btn-active' : ''}`}
+            title="Przełącz na motyw ciemny"
+          >
+            <Moon className="w-3 h-3 text-sky-300" />
+            <span>Ciemny</span>
+          </button>
+        </div>
+
         <button
           onClick={onLogout}
           className="logout-btn"

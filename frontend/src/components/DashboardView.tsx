@@ -7,11 +7,16 @@ import {
   Flame,
   Navigation,
 } from 'lucide-react';
-import type { AuthUser } from '../api';
-import type { FirefighterUser, Incident } from '../types';
+import type { AdminUser, AuthUser } from '../api';
+import { BOARD_MANAGER_ROLE_NAMES } from '../api';
+import type { Incident } from '../types';
 
 export interface DashboardViewProps {
-  users: FirefighterUser[];
+  users: AdminUser[];
+  usersTotal: number;
+  usersLoading: boolean;
+  usersError: string;
+  canManageUsers: boolean;
   incidents: Incident[];
   currentUser: AuthUser;
   setActiveTab: (tab: 'dashboard' | 'users' | 'incidents' | 'map') => void;
@@ -19,11 +24,22 @@ export interface DashboardViewProps {
 
 export const DashboardView: React.FC<DashboardViewProps> = ({
   users,
+  usersTotal,
+  usersLoading,
+  usersError,
+  canManageUsers,
   incidents,
   currentUser,
   setActiveTab,
 }) => {
-  const activeUsersCount = users.filter(u => u.status === 'Aktywny').length;
+  const activeAccountsCount = users.filter(u => u.is_active).length;
+  const blockedAccountsCount = users.filter(u => !u.is_active).length;
+  const readyFirefightersCount = users.filter(u => u.is_active && u.readiness_status === 'active').length;
+  const boardAndCaptainsCount = users.filter(u =>
+    (u.role_names || []).some(r => BOARD_MANAGER_ROLE_NAMES.has(r) || r === 'captain')
+  ).length;
+  const driversCount = users.filter(u => (u.role_names || []).includes('driver')).length;
+
   const activeIncidentsCount = incidents.filter(i => i.status === 'ACTIVE').length;
   const fireCount = incidents.filter(i => i.main_category === 'F').length;
   const hazardCount = incidents.filter(i => i.main_category === 'LT').length;
@@ -34,8 +50,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     <div className="dash-scroll">
       <div className="dash-head">
         <div className="dash-head-title">
-          <LayoutDashboard className="w-4 h-4 text-blue-700" />
-          <span className="font-bold text-neutral-800">Pulpit Podsumowania Systemu (Dashboard Overview)</span>
+          <LayoutDashboard className="w-4 h-4 text-blue-700 dark:text-blue-400" />
+          <span className="font-bold text-neutral-800 dark:text-slate-100">Pulpit Podsumowania Systemu (Dashboard Overview)</span>
         </div>
         <span className="dash-head-meta">Brak aktywnych otwartych okien</span>
       </div>
@@ -57,28 +73,45 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             </button>
           </div>
           <div className="card-body">
-            <div className="stat-row">
-              <span className="stat-label">Łącznie zarejestrowanych:</span>
-              <span className="stat-value">{users.length}</span>
-            </div>
-            <div className="stat-row">
-              <span className="stat-label">Aktywni w służbie:</span>
-              <span className="stat-value text-emerald-700">{activeUsersCount}</span>
-            </div>
-            <div className="stat-detail">
-              <div className="stat-detail-row">
-                <span>• Dowódcy i Administratorzy:</span>
-                <span className="stat-detail-val">{users.filter(u => u.role === 'Dowódca' || u.role === 'Admin').length}</span>
+            {!canManageUsers ? (
+              <div className="stat-row">
+                <span className="stat-label">Dostęp do ewidencji członków:</span>
+                <span className="text-[10px] font-semibold text-neutral-600 dark:text-slate-400">Dla Zarządu OSP</span>
               </div>
-              <div className="stat-detail-row">
-                <span>• Dyspozytorzy SKKM:</span>
-                <span className="stat-detail-val">{users.filter(u => u.role === 'Dyspozytor').length}</span>
+            ) : usersError ? (
+              <div className="stat-row stat-row-hot">
+                <span className="stat-label-hot text-[10px]">{usersError}</span>
               </div>
-              <div className="stat-detail-row">
-                <span>• Strażacy:</span>
-                <span className="stat-detail-val">{users.filter(u => u.role === 'Strażak').length}</span>
-              </div>
-            </div>
+            ) : (
+              <>
+                <div className="stat-row">
+                  <span className="stat-label">Łącznie w jednostce:</span>
+                  <span className="stat-value">
+                    {usersLoading && users.length === 0 ? '...' : usersTotal}
+                  </span>
+                </div>
+                <div className="stat-row">
+                  <span className="stat-label">Gotowi do wyjazdu:</span>
+                  <span className="stat-value text-emerald-700 dark:text-emerald-400">
+                    {usersLoading && users.length === 0 ? '...' : readyFirefightersCount}
+                  </span>
+                </div>
+                <div className="stat-detail">
+                  <div className="stat-detail-row">
+                    <span>• Konta aktywne / zablokowane:</span>
+                    <span className="stat-detail-val">{activeAccountsCount} / {blockedAccountsCount}</span>
+                  </div>
+                  <div className="stat-detail-row">
+                    <span>• Zarząd i Dowódcy:</span>
+                    <span className="stat-detail-val">{boardAndCaptainsCount}</span>
+                  </div>
+                  <div className="stat-detail-row">
+                    <span>• Kierowcy (KPP / pojazdy):</span>
+                    <span className="stat-detail-val">{driversCount}</span>
+                  </div>
+                </div>
+              </>
+            )}
             <button 
               onClick={() => setActiveTab('users')}
               className="card-btn-open cursor-pointer"
@@ -146,7 +179,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         <div className="card">
           <div className="card-head">
             <div className="card-title">
-              <Navigation className="w-3.5 h-3.5 text-red-600" />
+              <Navigation className="w-3.5 h-3.5 text-red-600 dark:text-red-400" />
               <span>Lokalizacja Operacyjna (GPS LIVE)</span>
             </div>
             <button 
@@ -160,18 +193,18 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           <div className="card-body">
             <div className="stat-row">
               <span className="stat-label">Aktywne zdarzenia na mapie:</span>
-              <span className="stat-value text-red-700 font-bold">{activeIncidentsCount}</span>
+              <span className="stat-value text-red-700 dark:text-red-400 font-bold">{activeIncidentsCount}</span>
             </div>
             <div className="stat-row">
               <span className="stat-label">Baza jednostki:</span>
-              <span className="stat-value text-neutral-800 text-[11px] truncate">
+              <span className="stat-value text-neutral-800 dark:text-slate-200 text-[11px] truncate">
                 {currentUser.firehouse?.name || 'Remiza OSP'}
               </span>
             </div>
             <div className="stat-detail">
               <div className="stat-detail-row">
                 <span>• Pozycjonowanie:</span>
-                <span className="stat-detail-val text-emerald-700 font-semibold">GPS Telemetria LIVE</span>
+                <span className="stat-detail-val text-emerald-700 dark:text-emerald-400 font-semibold">GPS Telemetria LIVE</span>
               </div>
               <div className="stat-detail-row">
                 <span>• Kolorystyka:</span>
