@@ -5,6 +5,8 @@ import type { Incident } from '../types';
 export interface IncidentModalProps {
   isOpen: boolean;
   data: Partial<Incident>;
+  saving?: boolean;
+  error?: string;
   onClose: () => void;
   onChangeData: (data: Partial<Incident>) => void;
   onSubmit: (e: React.FormEvent) => void;
@@ -13,6 +15,8 @@ export interface IncidentModalProps {
 export const IncidentModal: React.FC<IncidentModalProps> = ({
   isOpen,
   data,
+  saving = false,
+  error = '',
   onClose,
   onChangeData,
   onSubmit,
@@ -120,6 +124,13 @@ export const IncidentModal: React.FC<IncidentModalProps> = ({
             />
           </div>
 
+          {error && (
+            <div className="mx-2 mb-2 px-2 py-1 bg-red-100 dark:bg-red-950/60 border border-red-400 dark:border-red-700 text-red-800 dark:text-red-200 text-[10px] font-mono flex items-start gap-1">
+              <AlertTriangle className="w-3 h-3 mt-0.5 shrink-0" />
+              <span>{error}</span>
+            </div>
+          )}
+
           <div className="modal-footer">
             <button 
               type="button"
@@ -130,10 +141,11 @@ export const IncidentModal: React.FC<IncidentModalProps> = ({
             </button>
             <button 
               type="submit"
-              className="btn-danger cursor-pointer flex items-center gap-1.5"
+              disabled={saving}
+              className="btn-danger cursor-pointer flex items-center gap-1.5 disabled:opacity-50"
             >
               <AlertTriangle className="w-3 h-3" />
-              <span>Zarejestruj Zgłoszenie</span>
+              <span>{saving ? 'Rejestrowanie...' : 'Zarejestruj Zgłoszenie'}</span>
             </button>
           </div>
         </form>

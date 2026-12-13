@@ -1,17 +1,33 @@
 import { useRef, useState, useEffect } from 'react';
+import type { IncidentLocationUser } from './api';
+
+export type ThemeMode = 'light' | 'dark';
+
+const THEME_STORAGE_KEY = 'osp_theme';
+
+export function getStoredTheme(): ThemeMode {
+  try {
+    const saved = localStorage.getItem(THEME_STORAGE_KEY);
+    if (saved === 'dark' || saved === 'light') return saved;
+  } catch {
+    // ignore storage errors
+  }
+  return 'light';
+}
+
+export function applyTheme(theme: ThemeMode): void {
+  if (typeof document !== 'undefined') {
+    document.documentElement.classList.toggle('dark', theme === 'dark');
+    document.documentElement.style.colorScheme = theme;
+  }
+  try {
+    localStorage.setItem(THEME_STORAGE_KEY, theme);
+  } catch {
+    // ignore storage errors
+  }
+}
 
 export type MainCategory = 'F' | 'LT' | 'A' | 'M' | 'FA';
-
-export interface FirefighterUser {
-  id: string;
-  username: string;
-  fullName: string;
-  password?: string;
-  rank: string;
-  unit: string;
-  role: 'Admin' | 'Dyspozytor' | 'Dowódca' | 'Strażak';
-  status: 'Aktywny' | 'Nieaktywny';
-}
 
 export interface Incident {
   id: string;
@@ -24,6 +40,17 @@ export interface Incident {
   longitude: number;
   status: 'ACTIVE' | 'END';
   notified: boolean;
+  departed_at?: string | null;
+  ended_at?: string | null;
+  participants_count?: number;
+}
+
+export interface IncidentMembersState {
+  expanded: boolean;
+  loading: boolean;
+  loaded: boolean;
+  error: string;
+  users: IncidentLocationUser[];
 }
 
 export const MAIN_CATEGORY_LABELS: Record<MainCategory, string> = {
@@ -34,7 +61,7 @@ export const MAIN_CATEGORY_LABELS: Record<MainCategory, string> = {
   FA: 'Fałszywy alarm',
 };
 
-export const STATUS_LABELS: Record<Incident['status'], string> = {
+export const STATUS_LABELS: Record<'ACTIVE' | 'END', string> = {
   ACTIVE: 'W toku',
   END: 'Zakończone',
 };
@@ -69,19 +96,6 @@ export function formatDateTime(value?: string | null): string {
     minute: '2-digit',
   });
 }
-
-export const INITIAL_USERS: FirefighterUser[] = [
-  { id: '1', username: 'admin', fullName: 'Administrator Systemu SWD', password: 'admin', rank: 'Oficer Dyżurny', unit: 'KM PSP Poznań', role: 'Admin', status: 'Aktywny' },
-  { id: '2', username: 'k.kowalski', fullName: 'asp. sztab. Krzysztof Kowalski', password: '123', rank: 'Aspirant sztabowy', unit: 'JRG-1 Poznań', role: 'Dowódca', status: 'Aktywny' },
-  { id: '3', username: 'm.nowak', fullName: 'mł. kpt. Michał Nowak', password: '123', rank: 'Młodszy kapitan', unit: 'SKKM Poznań', role: 'Dyspozytor', status: 'Aktywny' },
-  { id: '4', username: 'p.wisniewski', fullName: 'st. str. Piotr Wiśniewski', password: '123', rank: 'Starszy strażak', unit: 'OSP Główna', role: 'Strażak', status: 'Aktywny' },
-];
-
-export const INITIAL_INCIDENTS: Incident[] = [
-  { id: '1', main_category: 'F', sub_category: 'Budynek mieszkalny', description: 'Zgłoszenie o zadymieniu na klatce schodowej w budynku wielorodzinnym. Wyczuwalny zapach spalenizny z mieszkania na 2. piętrze.', incident_time: '2026-07-22 11:15:00', address: 'ul. Strażacka 12, 00-515 Warszawa', latitude: 52.21584, longitude: 21.01121, status: 'ACTIVE', notified: true },
-  { id: '2', main_category: 'LT', sub_category: 'Kolizja drogowa', description: 'Kolizja 2 aut osobowych, wyciek płynów eksploatacyjnych na jezdnię.', incident_time: '2026-07-22 09:40:00', address: 'ul. Hetmańska / Głogowska, Poznań', latitude: 52.3924, longitude: 16.90212, status: 'END', notified: false },
-  { id: '3', main_category: 'M', sub_category: 'Zasłabnięcie', description: 'Zasłabnięcie osoby w centrum handlowym. Zespół medyczny w drodze.', incident_time: '2026-07-22 08:05:00', address: 'ul. Półwiejska 32, Poznań', latitude: 52.40637, longitude: 16.9307, status: 'ACTIVE', notified: false },
-];
 
 export function useVerticalSplitter(storageKey: string, initialHeight = 260, minTop = 130, minBottom = 110) {
   const [bottomHeight, setBottomHeight] = useState<number>(() => {

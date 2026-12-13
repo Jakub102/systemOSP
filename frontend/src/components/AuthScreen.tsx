@@ -10,8 +10,11 @@ import {
   ShieldCheck,
   Phone,
   Save,
+  Sun,
+  Moon,
 } from 'lucide-react';
 import type { Invitation, RegisterPayload } from '../api';
+import type { ThemeMode } from '../types';
 
 export interface AuthScreenProps {
   authView: 'login' | 'register';
@@ -27,6 +30,8 @@ export interface AuthScreenProps {
   registerToken: string;
   invitation: Invitation | null;
   invitationError: string;
+  theme: ThemeMode;
+  onToggleTheme: () => void;
   onLoginSubmit: (e: React.FormEvent) => void;
   onRegisterSubmit: (e: React.FormEvent) => void;
 }
@@ -45,6 +50,8 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
   registerToken,
   invitation,
   invitationError,
+  theme,
+  onToggleTheme,
   onLoginSubmit,
   onRegisterSubmit,
 }) => {
@@ -77,18 +84,37 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
               Nowe konto (Rejestracja)
             </button>
           </div>
+
+          <button
+            type="button"
+            onClick={onToggleTheme}
+            className="theme-pill"
+            title={theme === 'dark' ? 'Przełącz na motyw jasny' : 'Przełącz na motyw ciemny'}
+          >
+            {theme === 'dark' ? (
+              <>
+                <Sun className="w-3 h-3 text-amber-400" />
+                <span>Jasny</span>
+              </>
+            ) : (
+              <>
+                <Moon className="w-3 h-3 text-slate-600" />
+                <span>Ciemny</span>
+              </>
+            )}
+          </button>
         </div>
 
         {loginError && (
           <div className="msg msg-error">
-            <AlertTriangle className="w-3.5 h-3.5 text-red-600 shrink-0" />
+            <AlertTriangle className="w-3.5 h-3.5 text-red-600 dark:text-red-400 shrink-0" />
             <span>{loginError}</span>
           </div>
         )}
 
         {regSuccess && authView === 'login' && (
           <div className="msg msg-success">
-            <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+            <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
             <span>{regSuccess}</span>
           </div>
         )}
@@ -128,14 +154,14 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
 
               <div className="form-footer">
                 <div className="form-note">
-                  Urządzenie: <span className="font-bold text-neutral-700">Web Panel</span>
+                  Urządzenie: <span className="font-bold text-neutral-700 dark:text-slate-200">Web Panel</span>
                 </div>
                 <button 
                   type="submit"
                   disabled={authLoading}
                   className="btn-login"
                 >
-                  <Lock className="w-3.5 h-3.5 text-blue-700" />
+                  <Lock className="w-3.5 h-3.5 text-blue-700 dark:text-blue-200" />
                   <span>{authLoading ? 'Łączenie...' : 'Połącz (Connect)'}</span>
                 </button>
               </div>

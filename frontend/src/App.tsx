@@ -6,23 +6,30 @@ import {
   getStoredToken,
   getStoredUser,
   saveSession,
-  getStoredPendingInvitations,
-  saveStoredPendingInvitations,
   INVITATION_ROLES,
-} from "./api";
+    hasBoardManagementAccess,
+    hasIncidentJournalAccess,
+    hasIncidentActionAccess,
+    hasSystemRole,
+  } from "./api";
 import type {
+  AdminIncident,
+  AdminUser,
+  AdminUsersQuery,
   AuthUser,
+  IncidentResourceData,
   Invitation,
+  PaginationMeta,
   RegisterPayload,
   PendingInvitation,
 } from "./api";
-import type { FirefighterUser, Incident, MainCategory } from "./types";
+import type { Incident, IncidentMembersState, MainCategory, ThemeMode } from "./types";
 import {
-  INITIAL_USERS,
-  INITIAL_INCIDENTS,
   MAIN_CATEGORY_LABELS,
   nowLocalInput,
   useVerticalSplitter,
+  getStoredTheme,
+  applyTheme,
 } from "./types";
 
 import { Sidebar } from "./components/Sidebar";
@@ -31,14 +38,96 @@ import { DashboardView } from "./components/DashboardView";
 import { UsersView } from "./components/UsersView";
 import { IncidentsView } from "./components/IncidentsView";
 import { LiveIncidentMap } from "./LiveIncidentMap";
-import { UserModal } from "./components/UserModal";
+import {
+  UserModal,
+  buildUserEditForm,
+  buildUpdateUserPayload,
+} from "./components/UserModal";
+import type { UserEditFormState } from "./components/UserModal";
 import { IncidentModal } from "./components/IncidentModal";
 
+const DEFAULT_USER_FILTERS: AdminUsersQuery = {
+  page: 1,
+  per_page: 50,
+  search: "",
+  role: "",
+  readiness_status: "",
+  is_active: "",
+};
+
+const EMPTY_USER_FORM: UserEditFormState = {
+  first_name: "",
+  last_name: "",
+  email: "",
+  phone_number: "",
+  postal_code: "",
+  city: "",
+  street: "",
+  house_number: "",
+  apartment_number: "",
+  readiness_status: "in_active",
+  is_active: true,
+  role_ids: [],
+};
+
+function mapAdminIncident(incident: AdminIncident): Incident {
+  return {
+    id: String(incident.id),
+    main_category: incident.main_category,
+    sub_category: incident.sub_category,
+    description: incident.description ?? "",
+    incident_time: incident.incident_time,
+    address: incident.address,
+    latitude: Number(incident.latitude) || 0,
+    longitude: Number(incident.longitude) || 0,
+    status: incident.status,
+    notified: Boolean(incident.departed_at) || (incident.fcm_sent_count ?? 0) > 0,
+    departed_at: incident.departed_at ?? null,
+    ended_at: incident.ended_at ?? null,
+    participants_count: incident.participants_count,
+  };
+}
+
+function mapIncidentResource(incident: IncidentResourceData): Incident {
+  return {
+    id: String(incident.id),
+    main_category: incident.main_category,
+    sub_category: incident.sub_category,
+    description: incident.description ?? "",
+    incident_time: incident.incident_time,
+    address: incident.address,
+    latitude: Number(incident.latitude) || 0,
+    longitude: Number(incident.longitude) || 0,
+    status: incident.status,
+    notified: Boolean(incident.departed_at) || (incident.fcm_sent_count ?? 0) > 0,
+    departed_at: incident.departed_at ?? null,
+    ended_at: incident.ended_at ?? null,
+  };
+}
+
 export default function App() {
+  const [theme, setTheme] = useState<ThemeMode>(() => {
+    const initial = getStoredTheme();
+    applyTheme(initial);
+    return initial;
+  });
+
+  useEffect(() => {
+    applyTheme(theme);
+  }, [theme]);
+
+  const toggleTheme = () => {
+    setTheme((prev) => (prev === "dark" ? "light" : "dark"));
+  };
+
   const [currentUser, setCurrentUser] = useState<AuthUser | null>(() =>
     getStoredUser(),
   );
-  const [authView, setAuthView] = useState<"login" | "register">("login");
+  const registerToken =
+    new URLSearchParams(window.location.search).get("token") ?? "";
+  const [authView, setAuthView] = useState<"login" | "register">(() =>
+    registerToken ? "register" : "login",
+  );
   const [authLoading, setAuthLoading] = useState(false);
 
   const [loginForm, setLoginForm] = useState({ email: "", password: "" });
@@ -54,8 +143,6 @@ export default function App() {
   });
   const [regSuccess, setRegSuccess] = useState("");
 
-  const registerToken =
-    new URLSearchParams(window.location.search).get("token") ?? "";
   const [invitation, setInvitation] = useState<Invitation | null>(null);
   const [invitationError, setInvitationError] = useState("");
 
@@ -72,25 +159,31 @@ export default function App() {
     130,
     110,
   );
-  const [users, setUsers] = useState<FirefighterUser[]>(INITIAL_USERS);
-  const [incidents, setIncidents] = useState<Incident[]>(() => {
-    const raw = localStorage.getItem("osp_incidents");
-    if (!raw) return INITIAL_INCIDENTS;
-    try {
-      const parsed = JSON.parse(raw);
-      return Array.isArray(parsed) && parsed.length > 0
-        ? parsed
-        : INITIAL_INCIDENTS;
-    } catch {
-      return INITIAL_INCIDENTS;
-    }
+  const [users, setUsers] = useState<AdminUser[]>([]);
+  const [usersMeta, setUsersMeta] = useState<PaginationMeta>({
+    current_page: 1,
+    last_page: 1,
+    per_page: 50,
+    total: 0,
   });
-  const [selectedUserId, setSelectedUserId] = useState<string | null>(null);
+  const [usersLoading, setUsersLoading] = useState(false);
+  const [usersError, setUsersError] = useState("");
+  const [userFilters, setUserFilters] = useState<AdminUsersQuery>(DEFAULT_USER_FILTERS);
+  const [togglingBlockUserId, setTogglingBlockUserId] = useState<number | null>(null);
+
+  const [incidents, setIncidents] = useState<Incident[]>([]);
+  const [incidentsLoading, setIncidentsLoading] = useState(false);
+  const [incidentsError, setIncidentsError] = useState("");
+  const [incidentMembersState, setIncidentMembersState] = useState<
+    Record<string, IncidentMembersState>
+  >({});
+  const [selectedUserId, setSelectedUserId] = useState<number | null>(null);
   const [selectedIncidentId, setSelectedIncidentId] = useState<string | null>(
     null,
   );
   const [searchTerm, setSearchTerm] = useState("");
   const [sendingIncident, setSendingIncident] = useState(false);
+  const [closingIncident, setClosingIncident] = useState(false);
   const [flashMsg, setFlashMsg] = useState("");
 
   // Stan formularza nowego incydentu dla administratora
@@ -102,16 +195,13 @@ export default function App() {
     latitude: "52.406370",
     longitude: "16.925167",
     description: "",
-    sendPush: true,
   });
   const [creatingIncident, setCreatingIncident] = useState(false);
   const [incidentFormError, setIncidentFormError] = useState("");
   const [incidentFormSuccess, setIncidentFormSuccess] = useState("");
 
   // Stan modułu zaproszeń
-  const [invitationsList, setInvitationsList] = useState<PendingInvitation[]>(
-    () => getStoredPendingInvitations(),
-  );
+  const [invitationsList, setInvitationsList] = useState<PendingInvitation[]>([]);
   const [invitationsLoading, setInvitationsLoading] = useState(false);
   const [inviteEmail, setInviteEmail] = useState("");
   const [inviteRole, setInviteRole] = useState<number>(3);
@@ -122,20 +212,28 @@ export default function App() {
 
   const [userModal, setUserModal] = useState<{
     open: boolean;
-    mode: "add" | "edit";
-    data: Partial<FirefighterUser>;
+    user: AdminUser | null;
+    form: UserEditFormState;
+    saving: boolean;
+    error: string;
   }>({
     open: false,
-    mode: "add",
-    data: {},
+    user: null,
+    form: EMPTY_USER_FORM,
+    saving: false,
+    error: "",
   });
 
   const [incidentModal, setIncidentModal] = useState<{
     open: boolean;
     data: Partial<Incident>;
+    saving: boolean;
+    error: string;
   }>({
     open: false,
     data: {},
+    saving: false,
+    error: "",
   });
 
   useEffect(() => {
@@ -236,6 +334,14 @@ export default function App() {
         password_confirmation: "",
       });
       setLoginForm({ email: invitation?.email ?? "", password: "" });
+
+      // Token został jednorazowo wykorzystany — usuwamy go z adresu,
+      // żeby odświeżenie strony nie próbowało weryfikować zużytego zaproszenia.
+      const url = new URL(window.location.href);
+      if (url.searchParams.has("token")) {
+        url.searchParams.delete("token");
+        window.history.replaceState({}, "", url.toString());
+      }
     } catch (err) {
       if (err instanceof ApiError) {
         setLoginError(
@@ -257,43 +363,229 @@ export default function App() {
     }
     clearSession();
     setCurrentUser(null);
+    setUsers([]);
+    setUsersMeta({ current_page: 1, last_page: 1, per_page: 50, total: 0 });
+    setUsersError("");
+    setUserFilters(DEFAULT_USER_FILTERS);
     setActiveTab("dashboard");
     setSelectedUserId(null);
     setSelectedIncidentId(null);
+    setInvitationsList([]);
+    setInviteEmail("");
+    setInviteError("");
+    setInviteSuccess("");
+  };
+
+  const canManageUsers = hasBoardManagementAccess(currentUser);
+
+  const fetchUsers = async (
+    queryOverride?: AdminUsersQuery,
+    showFlash = false,
+  ) => {
+    if (!getStoredToken() || !currentUser || !hasBoardManagementAccess(currentUser)) {
+      return;
+    }
+    setUsersLoading(true);
+    setUsersError("");
+    try {
+      const res = await api.getAdminUsers(queryOverride ?? userFilters);
+      const list = Array.isArray(res?.data) ? res.data : [];
+      setUsers(list);
+      setUsersMeta(
+        res?.meta ?? {
+          current_page: 1,
+          last_page: 1,
+          per_page: list.length || 50,
+          total: list.length,
+        },
+      );
+      if (showFlash) {
+        setFlashMsg("Zaktualizowano ewidencję strażaków z serwera.");
+      }
+    } catch (err) {
+      if (err instanceof ApiError) {
+        setUsersError(err.message);
+      } else {
+        setUsersError("Nie udało się pobrać listy użytkowników z serwera.");
+      }
+    } finally {
+      setUsersLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    if (!currentUser || !canManageUsers) {
+      setUsers([]);
+      setUsersMeta({ current_page: 1, last_page: 1, per_page: 50, total: 0 });
+      setUsersError("");
+      return;
+    }
+
+    const delay = userFilters.search ? 250 : 0;
+    const timer = setTimeout(() => {
+      fetchUsers(userFilters, false);
+    }, delay);
+
+    return () => clearTimeout(timer);
+  }, [currentUser, canManageUsers, userFilters]);
+
+  const fetchIncidents = async (showFlash = false) => {
+    if (!getStoredToken() || !currentUser || !hasIncidentJournalAccess(currentUser)) {
+      setIncidents([]);
+      setIncidentsError("");
+      return;
+    }
+
+    setIncidentsLoading(true);
+    setIncidentsError("");
+    try {
+      const res = await api.getAdminIncidents({ page: 1, per_page: 100 });
+      const list = (Array.isArray(res?.data) ? res.data : []).map(mapAdminIncident);
+      setIncidents(list);
+      setSelectedIncidentId((prev) =>
+        prev && list.some((incident) => incident.id === prev) ? prev : null,
+      );
+      if (showFlash) {
+        setFlashMsg("Zaktualizowano dziennik zdarzeń z serwera.");
+      }
+    } catch (err) {
+      if (err instanceof ApiError) {
+        setIncidentsError(err.message);
+      } else {
+        setIncidentsError("Nie udało się pobrać dziennika zdarzeń z serwera.");
+      }
+    } finally {
+      setIncidentsLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    if (!currentUser || !hasIncidentJournalAccess(currentUser)) {
+      setIncidents([]);
+      setIncidentsError("");
+      return;
+    }
+    fetchIncidents(false);
+  }, [currentUser]);
+
+  useEffect(() => {
+    if (currentUser && hasIncidentJournalAccess(currentUser) && activeTab === "incidents") {
+      fetchIncidents(false);
+    }
+  }, [currentUser, activeTab]);
+
+  const loadIncidentMembers = async (incidentId: string) => {
+    if (!getStoredToken() || !hasIncidentJournalAccess(currentUser)) return;
+
+    setIncidentMembersState((prev) => ({
+      ...prev,
+      [incidentId]: {
+        expanded: prev[incidentId]?.expanded ?? false,
+        loading: true,
+        loaded: false,
+        error: "",
+        users: prev[incidentId]?.users ?? [],
+      },
+    }));
+
+    try {
+      const res = await api.getIncidentLocation(incidentId);
+      const users = res?.data?.users ?? [];
+      setIncidentMembersState((prev) => ({
+        ...prev,
+        [incidentId]: {
+          expanded: prev[incidentId]?.expanded ?? true,
+          loading: false,
+          loaded: true,
+          error: "",
+          users,
+        },
+      }));
+    } catch (err) {
+      const msg =
+        err instanceof ApiError
+          ? err.message
+          : "Nie udało się pobrać listy członków zdarzenia.";
+      setIncidentMembersState((prev) => ({
+        ...prev,
+        [incidentId]: {
+          expanded: prev[incidentId]?.expanded ?? true,
+          loading: false,
+          loaded: false,
+          error: msg,
+          users: [],
+        },
+      }));
+    }
+  };
+
+  const handleToggleIncidentMembers = (incidentId: string) => {
+    const existing = incidentMembersState[incidentId];
+    const willExpand = !existing?.expanded;
+
+    setIncidentMembersState((prev) => {
+      // Rozwinięte może być tylko jedno zdarzenie naraz — pozostałe zwijamy,
+      // zachowując ich wcześniej pobraną listę członków w pamięci podręcznej.
+      const next: Record<string, IncidentMembersState> = {};
+      for (const [id, state] of Object.entries(prev)) {
+        next[id] = {
+          ...state,
+          expanded: willExpand && id === incidentId,
+        };
+      }
+
+      const current = next[incidentId] ?? {
+        expanded: false,
+        loading: false,
+        loaded: false,
+        error: "",
+        users: [],
+      };
+      next[incidentId] = { ...current, expanded: willExpand };
+
+      return next;
+    });
+
+    if (willExpand && (!existing || !existing.loaded)) {
+      void loadIncidentMembers(incidentId);
+    }
   };
 
   const fetchInvitations = async (silent = false) => {
-    if (!getStoredToken()) return;
+    if (!getStoredToken()) {
+      setInvitationsList([]);
+      return;
+    }
     if (!silent) setInvitationsLoading(true);
     try {
       const serverInvs = await api.getInvitations();
-      if (Array.isArray(serverInvs)) {
-        const enriched = serverInvs.map((inv) => ({
-          ...inv,
-          role_name:
-            inv.role_name ||
-            INVITATION_ROLES.find((r) => r.id === inv.role_id)?.label ||
-            "Strażak",
-        }));
-        setInvitationsList(enriched);
-        saveStoredPendingInvitations(enriched);
-        if (!silent) setFlashMsg("Zaktualizowano listę zaproszeń z serwera.");
-      }
-    } catch {
-      // Graceful fallback do pamięci podręcznej przeglądarki
-      const localInvs = getStoredPendingInvitations();
-      setInvitationsList(localInvs);
-      if (!silent) setFlashMsg("Odświeżono listę zaproszeń.");
+      const enriched = (Array.isArray(serverInvs) ? serverInvs : []).map((inv) => ({
+        ...inv,
+        role_name:
+          inv.role_name ||
+          INVITATION_ROLES.find((r) => r.id === inv.role_id)?.label ||
+          "Strażak",
+      }));
+      setInvitationsList(enriched);
+      setInviteError("");
+      if (!silent) setFlashMsg("Zaktualizowano listę zaproszeń z serwera.");
+    } catch (err) {
+      setInvitationsList([]);
+      const msg =
+        err instanceof ApiError
+          ? err.message
+          : "Nie udało się pobrać listy zaproszeń z serwera.";
+      setInviteError(msg);
     } finally {
       if (!silent) setInvitationsLoading(false);
     }
   };
 
   useEffect(() => {
-    if (currentUser && activeTab === "users") {
+    if (currentUser && canManageUsers && activeTab === "users") {
       fetchInvitations(true);
     }
-  }, [currentUser, activeTab]);
+  }, [currentUser, canManageUsers, activeTab]);
 
   const handleSendInvitation = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -316,23 +608,19 @@ export default function App() {
       });
 
       const newInv: PendingInvitation = {
-        id: res.data?.id || Date.now(),
+        id: res.data?.id,
         email: res.data?.email || emailTrimmed,
-        role_id: roleId,
-        role_name: roleObj?.label || "Strażak",
-        expires_at:
-          res.data?.expires_at ||
-          new Date(Date.now() + 48 * 3600 * 1000).toISOString(),
-        created_at: new Date().toISOString(),
+        role_id: res.data?.role_id ?? roleId,
+        role_name: res.data?.role_name || roleObj?.label || "Strażak",
+        expires_at: res.data?.expires_at ?? null,
+        created_at: res.data?.created_at || new Date().toISOString(),
       };
 
       setInvitationsList((prev) => {
         const filtered = prev.filter(
           (inv) => inv.email.toLowerCase() !== emailTrimmed,
         );
-        const updated = [newInv, ...filtered];
-        saveStoredPendingInvitations(updated);
-        return updated;
+        return [newInv, ...filtered];
       });
 
       setInviteSuccess(
@@ -371,99 +659,137 @@ export default function App() {
 
     try {
       await api.deleteInvitation(id);
+      setInvitationsList((prev) => prev.filter((inv) => inv.id !== id));
       setInviteSuccess("Zaproszenie zostało pomyślnie anulowane.");
     } catch (err) {
-      if (err instanceof ApiError) {
-        setInviteError(err.message);
-      }
-    }
-
-    setInvitationsList((prev) => {
-      const updated = prev.filter((inv) => inv.id !== id);
-      saveStoredPendingInvitations(updated);
-      return updated;
-    });
-    setDeletingInviteId(null);
-  };
-
-  const handleDeleteUser = () => {
-    if (selectedUserId) {
-      if (currentUser && String(currentUser.id) === selectedUserId) {
-        alert("Nie możesz usunąć aktualnie zalogowanego konta!");
-        return;
-      }
-      setUsers(users.filter((u) => u.id !== selectedUserId));
-      setSelectedUserId(null);
+      setInviteError(
+        err instanceof ApiError
+          ? err.message
+          : "Nie udało się anulować zaproszenia na serwerze.",
+      );
+    } finally {
+      setDeletingInviteId(null);
     }
   };
 
-  const handleOpenAddUser = () => {
+  const handleToggleBlockUser = async (targetUser: AdminUser) => {
+    if (targetUser.id === currentUser?.id) {
+      setFlashMsg("Nie możesz zablokować własnego konta.");
+      return;
+    }
+
+    const isBlocking = targetUser.is_active;
+    const confirmMsg = isBlocking
+      ? `Czy na pewno chcesz zablokować konto użytkownika ${targetUser.full_name}? Spowoduje to natychmiastowe wylogowanie ze wszystkich urządzeń oraz wyłączenie alarmów FCM.`
+      : `Czy chcesz odblokować konto użytkownika ${targetUser.full_name}?`;
+
+    if (!window.confirm(confirmMsg)) {
+      return;
+    }
+
+    setTogglingBlockUserId(targetUser.id);
+    try {
+      const res = isBlocking
+        ? await api.blockAdminUser(targetUser.id)
+        : await api.unblockAdminUser(targetUser.id);
+      setUsers((prev) =>
+        prev.map((u) => (u.id === res.data.id ? res.data : u)),
+      );
+      setFlashMsg(
+        res.message ||
+          (isBlocking
+            ? `Konto ${targetUser.full_name} zostało zablokowane.`
+            : `Konto ${targetUser.full_name} zostało odblokowane.`),
+      );
+    } catch (err) {
+      const msg =
+        err instanceof ApiError
+          ? err.message
+          : "Nie udało się zmienić statusu konta.";
+      setUsersError(msg);
+    } finally {
+      setTogglingBlockUserId(null);
+    }
+  };
+
+  const handleOpenEditUser = async () => {
+    const userToEdit = users.find((u) => u.id === selectedUserId);
+    if (!userToEdit) return;
+
     setUserModal({
       open: true,
-      mode: "add",
-      data: {
-        username: "",
-        fullName: "",
-        rank: "Sekcyjny",
-        unit: "JRG-1 Poznań",
-        role: "Strażak",
-        status: "Aktywny",
-      },
+      user: userToEdit,
+      form: buildUserEditForm(userToEdit),
+      saving: false,
+      error: "",
     });
-  };
 
-  const handleOpenEditUser = () => {
-    const userToEdit = users.find((u) => u.id === selectedUserId);
-    if (userToEdit) {
-      setUserModal({
-        open: true,
-        mode: "edit",
-        data: { ...userToEdit },
-      });
-    }
-  };
-
-  const handleSaveUser = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (userModal.mode === "add") {
-      const newUser: FirefighterUser = {
-        id: String(Date.now()),
-        username:
-          userModal.data.username || `user_${Date.now().toString().slice(-4)}`,
-        fullName: userModal.data.fullName || "Nowy Funkcjonariusz",
-        rank: userModal.data.rank || "Sekcyjny",
-        unit: userModal.data.unit || "JRG-1 Poznań",
-        role: (userModal.data.role as any) || "Strażak",
-        status: (userModal.data.status as any) || "Aktywny",
-        password: "123",
-      };
-      setUsers([...users, newUser]);
-      setSelectedUserId(newUser.id);
-    } else {
-      setUsers(
-        users.map((u) =>
-          u.id === selectedUserId
-            ? ({ ...u, ...userModal.data } as FirefighterUser)
-            : u,
-        ),
+    try {
+      const fresh = await api.getAdminUser(userToEdit.id);
+      setUserModal((prev) =>
+        prev.open && prev.user?.id === fresh.id
+          ? { ...prev, user: fresh }
+          : prev,
       );
-    }
-    setUserModal({ open: false, mode: "add", data: {} });
-  };
-
-  const handleDeleteIncident = () => {
-    if (selectedIncidentId) {
-      const updated = incidents.filter((i) => i.id !== selectedIncidentId);
-      setIncidents(updated);
-      localStorage.setItem("osp_incidents", JSON.stringify(updated));
-      setSelectedIncidentId(null);
+    } catch {
+      // lista już zawiera podstawowe dane użytkownika
     }
   };
 
-  const isUserAdmin = !!currentUser?.roles?.some((r) => {
-    const lower = r.toLowerCase();
-    return lower === "administrator" || lower === "admin" || lower === "system";
-  });
+  const handleSaveUser = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!userModal.user) return;
+
+    if (userModal.form.role_ids.length === 0) {
+      setUserModal((prev) => ({
+        ...prev,
+        error: "Użytkownik musi posiadać co najmniej jedną rolę.",
+      }));
+      return;
+    }
+
+    setUserModal((prev) => ({ ...prev, saving: true, error: "" }));
+    try {
+      const res = await api.updateAdminUser(
+        userModal.user.id,
+        buildUpdateUserPayload(userModal.form),
+      );
+      setUsers((prev) =>
+        prev.map((u) => (u.id === res.data.id ? res.data : u)),
+      );
+      setFlashMsg(
+        res.message || `Zaktualizowano dane użytkownika ${res.data.full_name}.`,
+      );
+      setUserModal({
+        open: false,
+        user: null,
+        form: EMPTY_USER_FORM,
+        saving: false,
+        error: "",
+      });
+
+      if (currentUser && res.data.id === currentUser.id && getStoredToken()) {
+        api
+          .me()
+          .then((me) => {
+            setCurrentUser(me);
+            saveSession(getStoredToken()!, me);
+          })
+          .catch(() => {});
+      }
+    } catch (err) {
+      const errorMsg =
+        err instanceof ApiError
+          ? err.errors
+            ? Object.values(err.errors).flat().join(" ")
+            : err.message
+          : "Błąd połączenia z serwerem podczas zapisywania zmian.";
+      setUserModal((prev) => ({ ...prev, saving: false, error: errorMsg }));
+    }
+  };
+
+  const canCreateIncident = hasSystemRole(currentUser);
+  const canManageIncidentActions = hasIncidentActionAccess(currentUser);
 
   const handleFillFirehouseCoords = () => {
     if (currentUser?.firehouse?.latitude && currentUser?.firehouse?.longitude) {
@@ -496,7 +822,6 @@ export default function App() {
       latitude: "52.406370",
       longitude: "16.925167",
       description: "",
-      sendPush: true,
     });
     setIncidentFormError("");
   };
@@ -543,49 +868,50 @@ export default function App() {
       incidentTime += ":00";
     }
 
-    const createdIncident: Incident = {
-      id: String(Date.now()),
-      main_category: newIncForm.main_category,
-      sub_category: newIncForm.sub_category.trim(),
-      description: newIncForm.description.trim() || "Brak dodatkowego opisu",
-      incident_time: incidentTime,
-      address: newIncForm.address.trim(),
-      latitude: lat,
-      longitude: lng,
-      status: "ACTIVE",
-      notified: newIncForm.sendPush,
-    };
-
-    // Próba wysłania do backendu (jeśli endpoint jest dostępny dla roli)
     try {
-      await api.createIncident({
-        main_category: createdIncident.main_category,
-        sub_category: createdIncident.sub_category,
-        description: createdIncident.description,
-        incident_time: createdIncident.incident_time,
-        address: createdIncident.address,
-        latitude: createdIncident.latitude,
-        longitude: createdIncident.longitude,
+      const res = await api.createIncident({
+        main_category: newIncForm.main_category,
+        sub_category: newIncForm.sub_category.trim(),
+        description: newIncForm.description.trim() || undefined,
+        incident_time: incidentTime,
+        address: newIncForm.address.trim(),
+        latitude: lat,
+        longitude: lng,
         status: "ACTIVE",
       });
-    } catch {
-      // Obsłużenie fallbacku gdy backend wymaga uprawnień system
+
+      const createdIncident = mapIncidentResource(res.data);
+      setIncidents((prev) => [
+        createdIncident,
+        ...prev.filter((i) => i.id !== createdIncident.id),
+      ]);
+      setSelectedIncidentId(createdIncident.id);
+      setIncidentsError("");
+      setIncidentFormSuccess(
+        `Zdarzenie [${MAIN_CATEGORY_LABELS[createdIncident.main_category]}: ${createdIncident.sub_category}] zostało zapisane w bazie danych i zadysponowane do strażaków.`,
+      );
+      setFlashMsg("Zarejestrowano nowe zdarzenie w bazie danych.");
+      handleResetIncidentForm();
+    } catch (err) {
+      const msg =
+        err instanceof ApiError
+          ? err.errors
+            ? Object.values(err.errors).flat().join(" ")
+            : err.message
+          : "Nie udało się zarejestrować zdarzenia w bazie danych.";
+      setIncidentFormError(msg);
+    } finally {
+      setCreatingIncident(false);
     }
-
-    const updatedIncidents = [createdIncident, ...incidents];
-    setIncidents(updatedIncidents);
-    localStorage.setItem("osp_incidents", JSON.stringify(updatedIncidents));
-    setSelectedIncidentId(createdIncident.id);
-
-    setIncidentFormSuccess(
-      `Zdarzenie [${MAIN_CATEGORY_LABELS[createdIncident.main_category]}: ${createdIncident.sub_category}] zostało zarejestrowane${newIncForm.sendPush ? " i zadysponowane jako alarm (PUSH)." : "."}`,
-    );
-
-    handleResetIncidentForm();
-    setCreatingIncident(false);
   };
 
   const handleOpenAddIncident = () => {
+    if (!hasSystemRole(currentUser)) {
+      setIncidentFormError(
+        "Rejestracja nowego alarmu wymaga zalogowania na konto systemowe (urządzenie w remizie).",
+      );
+      return;
+    }
     setIncidentModal({
       open: true,
       data: {
@@ -598,44 +924,82 @@ export default function App() {
         longitude: 21.01121,
         status: "ACTIVE",
       },
+      saving: false,
+      error: "",
     });
   };
 
-  const handleSaveIncident = (e: React.FormEvent) => {
+  const handleSaveIncident = async (e: React.FormEvent) => {
     e.preventDefault();
+    setIncidentModal((prev) => ({ ...prev, saving: true, error: "" }));
+
     let incident_time = (
       incidentModal.data.incident_time || nowLocalInput()
     ).replace("T", " ");
     if (/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/.test(incident_time)) {
       incident_time += ":00";
     }
-    const newInc: Incident = {
-      id: String(Date.now()),
-      main_category: incidentModal.data.main_category || "F",
-      sub_category: incidentModal.data.sub_category?.trim() || "Nieokreślona",
-      description:
-        incidentModal.data.description?.trim() || "Brak dodatkowego opisu",
-      incident_time,
-      address: incidentModal.data.address?.trim() || "Nieokreślona lokalizacja",
-      latitude: Number(incidentModal.data.latitude) || 0,
-      longitude: Number(incidentModal.data.longitude) || 0,
-      status: "ACTIVE",
-      notified: false,
-    };
-    const updated = [newInc, ...incidents];
-    setIncidents(updated);
-    localStorage.setItem("osp_incidents", JSON.stringify(updated));
-    setSelectedIncidentId(newInc.id);
-    setIncidentModal({ open: false, data: {} });
+
+    try {
+      const res = await api.createIncident({
+        main_category: incidentModal.data.main_category || "F",
+        sub_category:
+          incidentModal.data.sub_category?.trim() || "Nieokreślona",
+        description: incidentModal.data.description?.trim() || undefined,
+        incident_time,
+        address:
+          incidentModal.data.address?.trim() || "Nieokreślona lokalizacja",
+        latitude: Number(incidentModal.data.latitude) || 0,
+        longitude: Number(incidentModal.data.longitude) || 0,
+        status: "ACTIVE",
+      });
+
+      const createdIncident = mapIncidentResource(res.data);
+      setIncidents((prev) => [
+        createdIncident,
+        ...prev.filter((i) => i.id !== createdIncident.id),
+      ]);
+      setSelectedIncidentId(createdIncident.id);
+      setIncidentsError("");
+      setIncidentModal({ open: false, data: {}, saving: false, error: "" });
+      setFlashMsg(
+        `Zarejestrowano zdarzenie (${MAIN_CATEGORY_LABELS[createdIncident.main_category]} - ${createdIncident.sub_category}) w bazie danych.`,
+      );
+    } catch (err) {
+      const msg =
+        err instanceof ApiError
+          ? err.errors
+            ? Object.values(err.errors).flat().join(" ")
+            : err.message
+          : "Nie udało się zarejestrować zdarzenia w bazie danych.";
+      setIncidentModal((prev) => ({ ...prev, saving: false, error: msg }));
+    }
   };
 
-  const handleChangeIncidentStatus = (status: "ACTIVE" | "END") => {
-    if (selectedIncidentId) {
-      const updated = incidents.map((i) =>
-        i.id === selectedIncidentId ? { ...i, status } : i,
+  const handleCloseIncident = async () => {
+    if (!selectedIncidentId) return;
+    const target = incidents.find((i) => i.id === selectedIncidentId);
+    if (!target) return;
+
+    setClosingIncident(true);
+    setIncidentsError("");
+    try {
+      const res = await api.closeIncident(selectedIncidentId);
+      const updatedIncident = mapIncidentResource(res);
+      setIncidents((prev) =>
+        prev.map((i) => (i.id === updatedIncident.id ? updatedIncident : i)),
       );
-      setIncidents(updated);
-      localStorage.setItem("osp_incidents", JSON.stringify(updated));
+      setFlashMsg(
+        `Zdarzenie (${MAIN_CATEGORY_LABELS[target.main_category]} - ${target.sub_category}) zostało zakończone w bazie danych.`,
+      );
+    } catch (err) {
+      const msg =
+        err instanceof ApiError
+          ? err.message
+          : "Nie udało się zakończyć zdarzenia w bazie danych.";
+      setIncidentsError(msg);
+    } finally {
+      setClosingIncident(false);
     }
   };
 
@@ -645,16 +1009,25 @@ export default function App() {
     if (!target || target.notified) return;
 
     setSendingIncident(true);
-    await new Promise((resolve) => setTimeout(resolve, 600));
-    setIncidents(
-      incidents.map((i) =>
-        i.id === selectedIncidentId ? { ...i, notified: true } : i,
-      ),
-    );
-    setSendingIncident(false);
-    setFlashMsg(
-      `Zdarzenie (${MAIN_CATEGORY_LABELS[target.main_category]} - ${target.sub_category}) wysłane do aplikacji mobilnej.`,
-    );
+    setIncidentsError("");
+    try {
+      const res = await api.markIncidentDeparted(selectedIncidentId);
+      const updatedIncident = mapIncidentResource(res.data);
+      setIncidents((prev) =>
+        prev.map((i) => (i.id === updatedIncident.id ? updatedIncident : i)),
+      );
+      setFlashMsg(
+        `Wysłano komunikat o wyjeździe wozu (${res.notified_users_count} strażaków w drodze).`,
+      );
+    } catch (err) {
+      const msg =
+        err instanceof ApiError
+          ? err.message
+          : "Nie udało się wysłać komunikatu o wyjeździe wozu.";
+      setIncidentsError(msg);
+    } finally {
+      setSendingIncident(false);
+    }
   };
 
   const activeIncidentsCount = incidents.filter(
@@ -680,6 +1053,8 @@ export default function App() {
         registerToken={registerToken}
         invitation={invitation}
         invitationError={invitationError}
+        theme={theme}
+        onToggleTheme={toggleTheme}
         onLoginSubmit={handleLoginSubmit}
         onRegisterSubmit={handleRegisterSubmit}
       />
@@ -694,9 +1069,11 @@ export default function App() {
         currentUser={currentUser}
         activeTab={activeTab}
         setActiveTab={setActiveTab}
-        usersCount={users.length}
+        usersCount={usersMeta.total}
         incidentsCount={incidents.length}
         activeIncidentsCount={activeIncidentsCount}
+        theme={theme}
+        onSetTheme={setTheme}
         onLogout={handleLogout}
         onClearSearch={() => setSearchTerm("")}
       />
@@ -706,6 +1083,10 @@ export default function App() {
         {activeTab === "dashboard" ? (
           <DashboardView
             users={users}
+            usersTotal={usersMeta.total}
+            usersLoading={usersLoading}
+            usersError={usersError}
+            canManageUsers={canManageUsers}
             incidents={incidents}
             currentUser={currentUser}
             setActiveTab={setActiveTab}
@@ -719,18 +1100,29 @@ export default function App() {
             onOpenIncidentForm={() => {
               setActiveTab("incidents");
             }}
+            theme={theme}
           />
         ) : activeTab === "users" ? (
           <UsersView
             users={users}
+            usersMeta={usersMeta}
+            usersLoading={usersLoading}
+            usersError={usersError}
+            canManageUsers={canManageUsers}
+            filters={userFilters}
+            onChangeFilters={(next) =>
+              setUserFilters((prev) => ({ ...prev, ...next }))
+            }
+            onResetFilters={() => setUserFilters(DEFAULT_USER_FILTERS)}
+            onRefreshUsers={(showFlash = true) =>
+              fetchUsers(userFilters, showFlash)
+            }
             selectedUserId={selectedUserId}
             setSelectedUserId={setSelectedUserId}
-            searchTerm={searchTerm}
-            setSearchTerm={setSearchTerm}
             flashMsg={flashMsg}
-            onOpenAddUser={handleOpenAddUser}
             onOpenEditUser={handleOpenEditUser}
-            onDeleteUser={handleDeleteUser}
+            onToggleBlockUser={handleToggleBlockUser}
+            togglingBlockUserId={togglingBlockUserId}
             onCloseView={() => setActiveTab("dashboard")}
             currentUser={currentUser}
             invitationsList={invitationsList}
@@ -751,16 +1143,21 @@ export default function App() {
         ) : (
           <IncidentsView
             incidents={incidents}
+            incidentsLoading={incidentsLoading}
+            incidentsError={incidentsError}
+            incidentMembersState={incidentMembersState}
+            onToggleIncidentMembers={handleToggleIncidentMembers}
             selectedIncidentId={selectedIncidentId}
             setSelectedIncidentId={setSelectedIncidentId}
             searchTerm={searchTerm}
             setSearchTerm={setSearchTerm}
             flashMsg={flashMsg}
             onOpenAddIncident={handleOpenAddIncident}
-            onDeleteIncident={handleDeleteIncident}
-            onChangeIncidentStatus={handleChangeIncidentStatus}
+            onCloseIncident={handleCloseIncident}
+            closingIncident={closingIncident}
             onSendIncident={handleSendIncident}
             sendingIncident={sendingIncident}
+            canManageIncidentActions={canManageIncidentActions}
             selectedIncident={selectedIncident}
             onOpenMap={(incidentId) => {
               if (incidentId) {
@@ -770,7 +1167,7 @@ export default function App() {
             }}
             onCloseView={() => setActiveTab("dashboard")}
             currentUser={currentUser}
-            isUserAdmin={isUserAdmin}
+            canCreateIncident={canCreateIncident}
             newIncForm={newIncForm}
             setNewIncForm={setNewIncForm}
             creatingIncident={creatingIncident}
@@ -784,13 +1181,24 @@ export default function App() {
         )}
       </div>
 
-      {/* Dialog Modala: Dodawanie/Edycja Użytkownika */}
+      {/* Dialog Modala: Edycja Użytkownika */}
       <UserModal
         isOpen={userModal.open}
-        mode={userModal.mode}
-        data={userModal.data}
-        onClose={() => setUserModal({ ...userModal, open: false })}
-        onChangeData={(data) => setUserModal({ ...userModal, data })}
+        user={userModal.user}
+        currentUser={currentUser}
+        form={userModal.form}
+        saving={userModal.saving}
+        error={userModal.error}
+        onClose={() =>
+          setUserModal({
+            open: false,
+            user: null,
+            form: EMPTY_USER_FORM,
+            saving: false,
+            error: "",
+          })
+        }
+        onChangeForm={(form) => setUserModal((prev) => ({ ...prev, form }))}
         onSubmit={handleSaveUser}
       />
 
@@ -798,7 +1206,16 @@ export default function App() {
       <IncidentModal
         isOpen={incidentModal.open}
         data={incidentModal.data}
-        onClose={() => setIncidentModal({ ...incidentModal, open: false })}
+        saving={incidentModal.saving}
+        error={incidentModal.error}
+        onClose={() =>
+          setIncidentModal({
+            open: false,
+            data: {},
+            saving: false,
+            error: "",
+          })
+        }
         onChangeData={(data) => setIncidentModal({ ...incidentModal, data })}
         onSubmit={handleSaveIncident}
       />

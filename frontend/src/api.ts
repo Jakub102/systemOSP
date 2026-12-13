@@ -2,7 +2,6 @@ const API_BASE: string = import.meta.env.VITE_API_URL || 'http://localhost:8000/
 
 const TOKEN_KEY = 'osp_token';
 const USER_KEY = 'osp_user';
-const PENDING_INVITATIONS_KEY = 'osp_pending_invitations';
 
 export class ApiError extends Error {
   status: number;
@@ -18,7 +17,167 @@ export class ApiError extends Error {
 export interface Invitation {
   id: number;
   email: string;
+  role_id?: number;
+  role_name?: string;
   expires_at: string | null;
+  created_at?: string;
+}
+
+export interface UserAddress {
+  postal_code?: string | null;
+  city?: string | null;
+  street?: string | null;
+  house_number?: string | null;
+  apartment_number?: string | null;
+  formatted?: string | null;
+}
+
+export interface AdminUserRole {
+  id: number;
+  name: string;
+  display_name: string;
+}
+
+export interface UserQualificationSummary {
+  total: number;
+  expired_count: number;
+  expiring_soon_count: number;
+}
+
+export interface UserQualification {
+  id: number;
+  user_id: number;
+  type: string;
+  type_label: string;
+  name: string;
+  certificate_number: string | null;
+  issued_at: string | null;
+  expires_at: string | null;
+  status: 'valid' | 'expiring_soon' | 'expired' | 'permanent' | string;
+  days_remaining: number | null;
+  notes: string | null;
+}
+
+export interface AdminUser {
+  id: number;
+  account_id: number;
+  email: string | null;
+  first_name: string;
+  last_name: string;
+  full_name: string;
+  phone_number: string | null;
+  address?: UserAddress | null;
+  is_active: boolean;
+  readiness_status: 'active' | 'in_active' | string;
+  last_login: string | null;
+  created_at: string | null;
+  firehouse?: {
+    id: number;
+    name: string;
+  } | null;
+  roles: AdminUserRole[];
+  role_names: string[];
+  qualifications?: UserQualification[];
+  qualifications_summary?: UserQualificationSummary;
+}
+
+export interface PaginationMeta {
+  current_page: number;
+  last_page: number;
+  per_page: number;
+  total: number;
+}
+
+export interface PaginatedResponse<T> {
+  data: T[];
+  meta?: PaginationMeta;
+}
+
+export interface AdminUsersQuery {
+  page?: number;
+  per_page?: number;
+  search?: string;
+  is_active?: '' | 'true' | 'false';
+  readiness_status?: '' | 'active' | 'in_active';
+  role?: string;
+  has_expired?: boolean;
+  expiring_within_days?: number;
+}
+
+export interface UpdateAdminUserPayload {
+  email?: string;
+  first_name?: string;
+  last_name?: string;
+  phone_number?: string | null;
+  postal_code?: string | null;
+  city?: string | null;
+  street?: string | null;
+  house_number?: string | null;
+  apartment_number?: string | null;
+  readiness_status?: 'active' | 'in_active';
+  is_active?: boolean;
+  role_ids?: number[];
+}
+
+export interface AdminIncidentsQuery {
+  page?: number;
+  per_page?: number;
+  status?: '' | 'ACTIVE' | 'END';
+  main_category?: '' | 'F' | 'LT' | 'A' | 'M' | 'FA';
+  from?: string;
+  to?: string;
+}
+
+export interface IncidentResourceData {
+  id: number;
+  external_id?: string | null;
+  main_category: 'F' | 'LT' | 'A' | 'M' | 'FA';
+  sub_category: string;
+  description?: string | null;
+  incident_time: string;
+  departed_at?: string | null;
+  ended_at?: string | null;
+  address: string;
+  latitude: number;
+  longitude: number;
+  status: 'ACTIVE' | 'END';
+  fcm_sent_count?: number;
+  fcm_dispatched_at?: string | null;
+  notified_users_count?: number;
+  users?: Array<{
+    id: number;
+    full_name: string;
+    roles: string[];
+    tracking?: {
+      attendance_status: string;
+      confirmed_latitude: number | null;
+      confirmed_longitude: number | null;
+      confirmed_at: string | null;
+    };
+  }>;
+}
+
+export interface AdminIncident {
+  id: number;
+  external_id: string | null;
+  main_category: 'F' | 'LT' | 'A' | 'M' | 'FA';
+  category_label?: string;
+  sub_category: string;
+  description: string | null;
+  address: string;
+  latitude: number;
+  longitude: number;
+  status: 'ACTIVE' | 'END';
+  incident_time: string;
+  departed_at?: string | null;
+  ended_at: string | null;
+  duration_minutes?: number | null;
+  duration_formatted?: string;
+  billable_hours?: number;
+  participants_count?: number;
+  notified_users_count?: number;
+  fcm_sent_count?: number;
+  my_attendance_status?: 'pending' | 'accepted' | 'rejected' | 'on_scene' | string;
 }
 
 export interface AuthUser {
@@ -26,6 +185,8 @@ export interface AuthUser {
   first_name: string;
   last_name: string;
   phone_number: string;
+  address?: UserAddress | null;
+  readiness_status?: 'active' | 'in_active' | string;
   firehouse: { 
     id?: number;
     name: string;
@@ -37,6 +198,7 @@ export interface AuthUser {
     longitude?: number;
   } | null;
   roles: string[];
+  role_names?: string[];
   full_name: string;
 }
 
@@ -59,6 +221,7 @@ export interface IncidentLocationUser {
   attendance_status: 'accepted' | 'on_scene' | 'rejected' | 'pending' | string;
   latitude: number | null;
   longitude: number | null;
+  confirmed_at?: string | null;
 }
 
 export interface IncidentLocationData {
@@ -84,6 +247,7 @@ export interface IncidentColorTheme {
   borderHex: string;
   bgLightClass: string;
   bgTint: string;
+  bgTintDark: string;
   textClass: string;
   badgeClass: string;
   glow: string;
@@ -98,6 +262,7 @@ export const INCIDENT_PALETTE: IncidentColorTheme[] = [
     borderHex: '#dc2626',
     bgLightClass: 'bg-red-50/90',
     bgTint: '#fef2f2',
+    bgTintDark: 'rgba(153, 27, 27, 0.28)',
     textClass: 'text-red-700',
     badgeClass: 'bg-red-600 text-white',
     glow: 'rgba(220, 38, 38, 0.45)',
@@ -110,6 +275,7 @@ export const INCIDENT_PALETTE: IncidentColorTheme[] = [
     borderHex: '#16a34a',
     bgLightClass: 'bg-emerald-50/90',
     bgTint: '#ecfdf5',
+    bgTintDark: 'rgba(6, 95, 70, 0.28)',
     textClass: 'text-emerald-700',
     badgeClass: 'bg-emerald-600 text-white',
     glow: 'rgba(22, 163, 74, 0.45)',
@@ -122,6 +288,7 @@ export const INCIDENT_PALETTE: IncidentColorTheme[] = [
     borderHex: '#2563eb',
     bgLightClass: 'bg-blue-50/90',
     bgTint: '#eff6ff',
+    bgTintDark: 'rgba(30, 64, 175, 0.28)',
     textClass: 'text-blue-700',
     badgeClass: 'bg-blue-600 text-white',
     glow: 'rgba(37, 99, 235, 0.45)',
@@ -134,6 +301,7 @@ export const INCIDENT_PALETTE: IncidentColorTheme[] = [
     borderHex: '#d97706',
     bgLightClass: 'bg-amber-50/90',
     bgTint: '#fffbeb',
+    bgTintDark: 'rgba(146, 64, 14, 0.28)',
     textClass: 'text-amber-700',
     badgeClass: 'bg-amber-600 text-white',
     glow: 'rgba(217, 119, 6, 0.45)',
@@ -146,6 +314,7 @@ export const INCIDENT_PALETTE: IncidentColorTheme[] = [
     borderHex: '#9333ea',
     bgLightClass: 'bg-purple-50/90',
     bgTint: '#faf5ff',
+    bgTintDark: 'rgba(107, 33, 168, 0.28)',
     textClass: 'text-purple-700',
     badgeClass: 'bg-purple-600 text-white',
     glow: 'rgba(147, 51, 234, 0.45)',
@@ -204,16 +373,113 @@ export const INVITATION_ROLES: RoleOption[] = [
   { id: 2, name: 'admin', label: 'Administrator' },
 ];
 
-export const INITIAL_DEMO_INVITATIONS: PendingInvitation[] = [
-  {
-    id: 1,
-    email: 'kandydat1@vfd.pl',
-    role_id: 3,
-    role_name: 'Strażak',
-    expires_at: new Date(Date.now() + 48 * 3600 * 1000).toISOString(),
-    created_at: new Date().toISOString(),
-  },
-];
+export const BOARD_MANAGER_ROLE_NAMES = new Set([
+  'admin',
+  'president',
+  'vicepresident',
+  'chief',
+  'chiefassistent',
+  'quartermaster',
+  'treasurer',
+]);
+
+export const BOARD_MANAGER_ROLE_LABELS = new Set([
+  'administrator',
+  'admin',
+  'prezes',
+  'zastępca prezesa',
+  'naczelnik',
+  'zastępca naczelnika',
+  'gospodarz',
+  'skarbnik',
+]);
+
+export const INCIDENT_JOURNAL_ROLE_NAMES = new Set([
+  'system',
+  'admin',
+  'president',
+  'vicepresident',
+  'chief',
+  'chiefassistent',
+  'quartermaster',
+  'treasurer',
+  'captain',
+]);
+
+export const INCIDENT_JOURNAL_ROLE_LABELS = new Set([
+  'system',
+  'administrator',
+  'admin',
+  'prezes',
+  'zastępca prezesa',
+  'naczelnik',
+  'zastępca naczelnika',
+  'gospodarz',
+  'skarbnik',
+  'dowódca',
+]);
+
+export const INCIDENT_ACTION_ROLE_NAMES = new Set([
+  'system',
+  'admin',
+  'chief',
+  'chiefassistent',
+  'captain',
+  'president',
+]);
+
+export const INCIDENT_ACTION_ROLE_LABELS = new Set([
+  'system',
+  'administrator',
+  'admin',
+  'naczelnik',
+  'zastępca naczelnika',
+  'dowódca',
+  'prezes',
+]);
+
+export function hasSystemRole(user: AuthUser | null | undefined): boolean {
+  if (!user) return false;
+  if (Array.isArray(user.role_names) && user.role_names.includes('system')) {
+    return true;
+  }
+  return (user.roles || []).some(r => r.toLowerCase() === 'system');
+}
+
+export function hasIncidentJournalAccess(user: AuthUser | null | undefined): boolean {
+  if (!user) return false;
+  if (Array.isArray(user.role_names) && user.role_names.some(r => INCIDENT_JOURNAL_ROLE_NAMES.has(r))) {
+    return true;
+  }
+  return (user.roles || []).some(r => INCIDENT_JOURNAL_ROLE_LABELS.has(r.toLowerCase()));
+}
+
+export function hasIncidentActionAccess(user: AuthUser | null | undefined): boolean {
+  if (!user) return false;
+  if (Array.isArray(user.role_names) && user.role_names.some(r => INCIDENT_ACTION_ROLE_NAMES.has(r))) {
+    return true;
+  }
+  return (user.roles || []).some(r => INCIDENT_ACTION_ROLE_LABELS.has(r.toLowerCase()));
+}
+
+export function hasAdminRole(user: AuthUser | null | undefined): boolean {
+  if (!user) return false;
+  if (Array.isArray(user.role_names) && user.role_names.includes('admin')) {
+    return true;
+  }
+  return (user.roles || []).some(r => {
+    const lower = r.toLowerCase();
+    return lower === 'admin' || lower === 'administrator';
+  });
+}
+
+export function hasBoardManagementAccess(user: AuthUser | null | undefined): boolean {
+  if (!user) return false;
+  if (Array.isArray(user.role_names) && user.role_names.some(r => BOARD_MANAGER_ROLE_NAMES.has(r))) {
+    return true;
+  }
+  return (user.roles || []).some(r => BOARD_MANAGER_ROLE_LABELS.has(r.toLowerCase()));
+}
 
 async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   const headers: Record<string, string> = {};
@@ -245,8 +511,15 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
 }
 
 export const api = {
-  verifyInvitation: (token: string) =>
-    request<Invitation>(`/invitations/verify/${encodeURIComponent(token)}`),
+  verifyInvitation: async (token: string): Promise<Invitation> => {
+    const res = await request<Invitation | { data: Invitation }>(
+      `/invitations/verify/${encodeURIComponent(token)}`,
+    );
+    if (res && typeof res === 'object' && 'data' in res && res.data) {
+      return res.data;
+    }
+    return res as Invitation;
+  },
 
   createInvitation: (payload: CreateInvitationPayload) =>
     request<{ message: string; data: Invitation }>('/invitations', {
@@ -268,11 +541,91 @@ export const api = {
     return [];
   },
 
+  getAdminUsers: (params: AdminUsersQuery = {}): Promise<PaginatedResponse<AdminUser>> => {
+    const qs = new URLSearchParams();
+    if (params.page && params.page > 1) qs.set('page', String(params.page));
+    if (params.per_page) qs.set('per_page', String(params.per_page));
+    if (params.search && params.search.trim()) qs.set('search', params.search.trim());
+    if (params.is_active === 'true' || params.is_active === 'false') qs.set('is_active', params.is_active);
+    if (params.readiness_status) qs.set('readiness_status', params.readiness_status);
+    if (params.role) qs.set('role', params.role);
+    if (params.has_expired) qs.set('has_expired', '1');
+    if (params.expiring_within_days) qs.set('expiring_within_days', String(params.expiring_within_days));
+    const queryStr = qs.toString();
+    return request<PaginatedResponse<AdminUser>>(`/admin/users${queryStr ? `?${queryStr}` : ''}`);
+  },
+
+  getAdminUser: async (userId: number): Promise<AdminUser> => {
+    const res = await request<AdminUser | { data: AdminUser }>(`/admin/users/${userId}`);
+    if (res && typeof res === 'object' && 'data' in res && res.data) {
+      return res.data;
+    }
+    return res as AdminUser;
+  },
+
+  updateAdminUser: (userId: number, payload: UpdateAdminUserPayload) =>
+    request<{ message: string; data: AdminUser }>(`/admin/users/${userId}`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    }),
+
+  blockAdminUser: (userId: number) =>
+    request<{ message: string; data: AdminUser }>(`/admin/users/${userId}/block`, {
+      method: 'PATCH',
+    }),
+
+  unblockAdminUser: (userId: number) =>
+    request<{ message: string; data: AdminUser }>(`/admin/users/${userId}/unblock`, {
+      method: 'PATCH',
+    }),
+
+  getAdminIncidents: (params: AdminIncidentsQuery = {}): Promise<PaginatedResponse<AdminIncident>> => {
+    const qs = new URLSearchParams();
+    if (params.page && params.page > 1) qs.set('page', String(params.page));
+    if (params.per_page) qs.set('per_page', String(params.per_page));
+    if (params.status) qs.set('status', params.status);
+    if (params.main_category) qs.set('main_category', params.main_category);
+    if (params.from) qs.set('from', params.from);
+    if (params.to) qs.set('to', params.to);
+    const queryStr = qs.toString();
+    return request<PaginatedResponse<AdminIncident>>(`/admin/incidents${queryStr ? `?${queryStr}` : ''}`);
+  },
+
+  getMyIncidents: async (): Promise<AdminIncident[]> => {
+    const res = await request<{ data: AdminIncident[] }>('/incidents/my');
+    return Array.isArray(res?.data) ? res.data : [];
+  },
+
+  getIncidentHistory: (page = 1, perPage = 50): Promise<PaginatedResponse<AdminIncident>> => {
+    const qs = new URLSearchParams({ page: String(page), per_page: String(perPage) });
+    return request<PaginatedResponse<AdminIncident>>(`/incidents/history?${qs.toString()}`);
+  },
+
   createIncident: (payload: CreateIncidentPayload) =>
-    request<{ data: any }>('/incident/new', {
+    request<{ data: IncidentResourceData }>('/incident/new', {
       method: 'POST',
       body: JSON.stringify(payload),
     }),
+
+  markIncidentDeparted: (incidentId: number | string, note?: string | null) =>
+    request<{ message: string; notified_users_count: number; data: IncidentResourceData }>(
+      `/incidents/${incidentId}/departed`,
+      {
+        method: 'POST',
+        body: JSON.stringify(note && note.trim() ? { note: note.trim() } : {}),
+      },
+    ),
+
+  closeIncident: async (incidentId: number | string): Promise<IncidentResourceData> => {
+    const res = await request<IncidentResourceData | { data: IncidentResourceData }>(
+      `/incidents/${incidentId}/close`,
+      { method: 'PATCH' },
+    );
+    if (res && typeof res === 'object' && 'data' in res && res.data) {
+      return res.data;
+    }
+    return res as IncidentResourceData;
+  },
 
   getIncidentLocation: (incidentId: number | string) =>
     request<IncidentLocationResponse>(`/incidents/${incidentId}/location`),
@@ -303,6 +656,9 @@ export const api = {
     if (!Array.isArray(user.roles)) {
       user.roles = [];
     }
+    if (!Array.isArray(user.role_names)) {
+      user.role_names = [];
+    }
     if (!user.full_name) {
       user.full_name = `${user.first_name || ''} ${user.last_name || ''}`.trim() || 'Użytkownik';
     }
@@ -326,6 +682,9 @@ export function getStoredUser(): AuthUser | null {
     if (!Array.isArray(user.roles)) {
       user.roles = [];
     }
+    if (!Array.isArray(user.role_names)) {
+      user.role_names = [];
+    }
     if (!user.full_name) {
       user.full_name = `${user.first_name || ''} ${user.last_name || ''}`.trim() || 'Użytkownik';
     }
@@ -340,6 +699,9 @@ export function saveSession(token: string, user: AuthUser | { user: AuthUser }):
   if (!Array.isArray(normalizedUser.roles)) {
     normalizedUser.roles = [];
   }
+  if (!Array.isArray(normalizedUser.role_names)) {
+    normalizedUser.role_names = [];
+  }
   if (!normalizedUser.full_name) {
     normalizedUser.full_name = `${normalizedUser.first_name || ''} ${normalizedUser.last_name || ''}`.trim() || 'Użytkownik';
   }
@@ -350,19 +712,4 @@ export function saveSession(token: string, user: AuthUser | { user: AuthUser }):
 export function clearSession(): void {
   localStorage.removeItem(TOKEN_KEY);
   localStorage.removeItem(USER_KEY);
-}
-
-export function getStoredPendingInvitations(): PendingInvitation[] {
-  const raw = localStorage.getItem(PENDING_INVITATIONS_KEY);
-  if (!raw) return INITIAL_DEMO_INVITATIONS;
-  try {
-    const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed : INITIAL_DEMO_INVITATIONS;
-  } catch {
-    return INITIAL_DEMO_INVITATIONS;
-  }
-}
-
-export function saveStoredPendingInvitations(invitations: PendingInvitation[]): void {
-  localStorage.setItem(PENDING_INVITATIONS_KEY, JSON.stringify(invitations));
 }
