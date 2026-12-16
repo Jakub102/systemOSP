@@ -18,7 +18,6 @@ import type {
 } from './api';
 import type { ThemeMode } from './types';
 
-// Deklaracja globalnej instancji biblioteki Leaflet (window.L)
 declare const L: any;
 
 export interface IncidentItem {
@@ -72,7 +71,6 @@ export const LiveIncidentMap: React.FC<LiveIncidentMapProps> = ({
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [isLeafletReady, setIsLeafletReady] = useState<boolean>(typeof window !== 'undefined' && !!(window as any).L);
 
-  // Synchronizacja wybranego zdarzenia z props
   useEffect(() => {
     if (selectedIncidentId) {
       setActiveIncidentId(selectedIncidentId);
@@ -81,7 +79,6 @@ export const LiveIncidentMap: React.FC<LiveIncidentMapProps> = ({
     }
   }, [selectedIncidentId, activeIncidents]);
 
-  // Dynamiczne ładowanie biblioteki Leaflet jeśli nie jest jeszcze obecna w window.L
   useEffect(() => {
     if (typeof window === 'undefined') return;
     if ((window as any).L) {
@@ -396,26 +393,25 @@ export const LiveIncidentMap: React.FC<LiveIncidentMapProps> = ({
     }
   };
 
-  // Jeśli brak aktywnych zdarzeń - czysty stan WinBox
   if (activeIncidents.length === 0) {
     return (
-      <div className="flex-1 flex flex-col h-full bg-[#ece9d8] dark:bg-[#0d141f] p-4 select-none">
-        <div className="win-frame max-w-xl mx-auto my-auto shadow-xl">
+      <div className="map-shell-padded">
+        <div className="map-empty-frame">
           <div className="win-titlebar">
             <div className="win-title">
-              <MapPin className="w-3.5 h-3.5 text-amber-300" />
+              <MapPin className="icon-amber" />
               <span>Mapa Operacyjna GPS - Brak Aktywnych Zdarzeń</span>
             </div>
           </div>
-          <div className="p-6 bg-white dark:bg-[#161f2c] flex flex-col items-center text-center space-y-4">
-            <div className="w-16 h-16 rounded-full bg-neutral-100 dark:bg-slate-800 border-2 border-neutral-300 dark:border-slate-700 flex items-center justify-center text-neutral-400 dark:text-slate-500">
-              <Compass className="w-9 h-9 animate-spin [animation-duration:12s]" />
+          <div className="map-empty-body">
+            <div className="map-empty-icon">
+              <Compass className="icon-compass" />
             </div>
             <div>
-              <h3 className="font-bold text-neutral-800 dark:text-slate-100 text-sm">
+              <h3 className="map-empty-title">
                 Brak aktywnych zdarzeń w toku
               </h3>
-              <p className="text-xs text-neutral-600 dark:text-slate-400 mt-1 max-w-md leading-relaxed font-sans">
+              <p className="map-empty-text">
                 Mapa lokalizacji ratowników uaktywnia się automatycznie w momencie ogłoszenia alarmu.
                 Aktualnie wszystkie zgłoszenia w systemie mają status <strong>ZAKOŃCZONE</strong> lub nie zarejestrowano jeszcze nowych dyspozycji.
               </p>
@@ -423,16 +419,16 @@ export const LiveIncidentMap: React.FC<LiveIncidentMapProps> = ({
             {onOpenIncidentForm && (
               <button
                 onClick={onOpenIncidentForm}
-                className="tool-btn bg-[#dc2626] text-white hover:bg-red-700 border-red-900 dark:border-red-500 font-sans font-bold text-xs px-4 py-1.5 cursor-pointer shadow-xs flex items-center gap-2"
+                className="btn-dispatch"
               >
-                <Flame className="w-4 h-4 text-amber-300" />
+                <Flame className="icon-amber-md" />
                 <span>Utwórz i ogłoś nowe zdarzenie</span>
               </button>
             )}
           </div>
           <div className="win-footer">
             <span>Status: Oczekiwanie na sygnał dyspozytora PSP / SWD</span>
-            <span className="font-mono">{new Date().toLocaleTimeString('pl-PL')}</span>
+            <span className="map-time">{new Date().toLocaleTimeString('pl-PL')}</span>
           </div>
         </div>
       </div>
@@ -440,55 +436,53 @@ export const LiveIncidentMap: React.FC<LiveIncidentMapProps> = ({
   }
 
   return (
-    <div className="flex-1 flex flex-col h-full bg-[#ece9d8] dark:bg-[#0d141f] overflow-hidden select-none">
-      {/* Pasek Tytułowy Modułu Mapy Operacyjnej (Styl WinBox) */}
-      <div className="h-7 bg-gradient-to-r from-[#0a246a] via-[#104ba9] to-[#407ec9] dark:from-[#0f172a] dark:via-[#1e3a5f] dark:to-[#1e293b] text-white px-2 flex items-center justify-between shadow-2xs shrink-0 dark:border-b dark:border-slate-700">
-        <div className="flex items-center gap-2 font-bold text-[11px] drop-shadow-xs">
-          <Navigation className="w-3.5 h-3.5 text-amber-300 animate-pulse" />
+    <div className="map-shell">
+      <div className="map-topbar">
+        <div className="map-topbar-title">
+          <Navigation className="icon-live-pulse" />
           <span>Mapa Operacyjna SWD - Pozycje Ratowników i Zdarzeń na Żywo</span>
-          <span className="px-1.5 py-0.2 bg-red-600 text-white font-mono text-[10px] font-bold rounded">
+          <span className="badge-live-pill">
             {activeIncidents.length} LIVE
           </span>
         </div>
 
-        <div className="flex items-center gap-2 text-[10px] font-mono">
-          <span className="text-blue-100 hidden md:inline">
+        <div className="map-topbar-meta">
+          <span className="map-sync-label">
             Synchronizacja: {lastUpdated}
           </span>
           <button
             onClick={fetchAllLocations}
             disabled={isRefreshing}
-            className="px-2 py-0.5 bg-[#ece9d8] dark:bg-[#1e293b] text-neutral-800 dark:text-slate-100 border border-[#707070] dark:border-slate-600 rounded-xs hover:bg-white dark:hover:bg-[#334155] flex items-center gap-1 cursor-pointer font-sans disabled:opacity-50"
+            className="map-refresh-btn"
             title="Odśwież współrzędne ratowników"
           >
-            <RefreshCw className={`w-3 h-3 text-blue-700 dark:text-blue-400 ${isRefreshing ? 'animate-spin' : ''}`} />
+            <RefreshCw className={isRefreshing ? 'icon-refresh-spin' : 'icon-refresh'} />
             <span>Odśwież GPS</span>
           </button>
         </div>
       </div>
 
-      {/* Główny obszar roboczy: Podział na listę zdarzeń (obok mapy) oraz samą Mapę */}
-      <div className="flex-1 flex flex-col md:flex-row overflow-hidden">
+      <div className="map-layout-main">
         {/* Panel boczny: Zwięzła lista zdarzeń z dedykowanymi kolorami i ramkami */}
-        <aside className="w-full md:w-80 lg:w-96 bg-[#f0f0f0] dark:bg-[#111827] border-r border-[#808080] dark:border-slate-700 flex flex-col shrink-0 shadow-inner overflow-hidden">
+        <aside className="map-sidebar">
           {/* Subbar panelu */}
-          <div className="p-2 bg-[#e4e2d5] dark:bg-[#161f2c] border-b border-[#b0b0b0] dark:border-slate-700 flex items-center justify-between text-[11px]">
-            <span className="font-bold text-neutral-800 dark:text-slate-100 flex items-center gap-1.5">
-              <Flame className="w-3.5 h-3.5 text-red-600 dark:text-red-400" />
+          <div className="map-list-head">
+            <span className="map-list-head-title">
+              <Flame className="icon-danger" />
               Aktywne zdarzenia ({activeIncidents.length})
             </span>
             <button
               onClick={handleResetView}
-              className="tool-btn text-[10px] py-0.5 px-1.5 cursor-pointer font-sans"
+              className="tool-btn-xs"
               title="Dopasuj widok mapy do wszystkich obiektów"
             >
-              <Crosshair className="w-3 h-3 text-blue-700 dark:text-blue-400" />
+              <Crosshair className="icon-refresh" />
               <span>Dopasuj widok</span>
             </button>
           </div>
 
           {/* Przewijana lista kart zdarzeń z kolorowymi ramkami */}
-          <div className="flex-1 overflow-y-auto p-2 space-y-2">
+          <div className="map-list-scroll">
             {activeIncidents.map((inc, index) => {
               const state = incidentsState[inc.id];
               const incTheme = state?.theme || getIncidentTheme(index);
@@ -508,51 +502,49 @@ export const LiveIncidentMap: React.FC<LiveIncidentMapProps> = ({
                     borderLeftColor: incTheme.hex,
                     backgroundColor: cardBg,
                   }}
-                  className={`border border-[#b0b0b0] dark:border-slate-700 rounded-xs p-2.5 cursor-pointer transition-all shadow-xs hover:shadow-md ${
-                    isSelected ? 'ring-1 ring-blue-500 shadow-md' : 'hover:bg-neutral-50 dark:hover:bg-[#1e293b]'
-                  }`}
+                  className={isSelected ? 'map-incident-card-selected' : 'map-incident-card'}
                 >
                   {/* Nagłówek karty z identyfikatorem koloru i statusem */}
-                  <div className="flex items-center justify-between gap-1 mb-1.5 text-[10px] font-mono">
-                    <div className="flex items-center gap-1.5">
+                  <div className="map-list-item-top">
+                    <div className="row-gap-1-5">
                       <span
                         style={{ backgroundColor: incTheme.hex }}
-                        className="w-2.5 h-2.5 rounded-full inline-block shrink-0 shadow-2xs"
+                        className="status-dot-sm"
                       />
                       <span
                         style={{ color: incTheme.hex }}
-                        className="font-bold uppercase tracking-wider text-[10px]"
+                        className="map-card-cat"
                       >
                         Zdarzenie #{index + 1} ({incTheme.name})
                       </span>
                     </div>
 
-                    <span className="badge badge-status badge-live text-[9px] px-1.5 py-0.2">
+                    <span className="badge-live-xs">
                       W TOKU
                     </span>
                   </div>
 
                   {/* Kategoria zdarzenia (sub_category) oraz Adres - zgodnie z wymaganiami */}
-                  <div className="space-y-1">
-                    <div className="font-bold text-neutral-900 dark:text-slate-100 text-xs flex items-center gap-1.5">
-                      <Flame className="w-3.5 h-3.5 text-red-600 dark:text-red-400 shrink-0" />
-                      <span className="truncate">{inc.sub_category}</span>
+                  <div className="map-card-meta">
+                    <div className="map-list-item-title">
+                      <Flame className="icon-danger-shrink" />
+                      <span className="map-card-subtext">{inc.sub_category}</span>
                     </div>
 
-                    <div className="text-[11px] text-neutral-700 dark:text-slate-300 flex items-start gap-1 font-sans">
-                      <MapPin className="w-3.5 h-3.5 text-neutral-500 dark:text-slate-400 shrink-0 mt-0.5" />
-                      <span className="leading-tight">{inc.address}</span>
+                    <div className="map-list-item-address">
+                      <MapPin className="meta-icon" />
+                      <span className="map-card-address">{inc.address}</span>
                     </div>
                   </div>
 
                   {/* Informacja o ratownikach przypisanych do tego koloru */}
-                  <div className="mt-2.5 pt-2 border-t border-neutral-200 dark:border-slate-700 flex items-center justify-between text-[10px]">
-                    <div className="flex items-center gap-1 font-mono text-neutral-600 dark:text-slate-400">
-                      <Users className="w-3 h-3 text-neutral-500 dark:text-slate-400" />
+                  <div className="map-list-item-footer">
+                    <div className="map-list-item-gps">
+                      <Users className="icon-muted-xs2" />
                       <span>
                         Ratownicy: <strong style={{ color: incTheme.hex }}>{usersCount}</strong>
                         {onSceneCount > 0 && (
-                          <span className="text-emerald-700 dark:text-emerald-400 font-semibold ml-1">
+                          <span className="text-ok-ml">
                             ({onSceneCount} na miejscu)
                           </span>
                         )}
@@ -565,26 +557,26 @@ export const LiveIncidentMap: React.FC<LiveIncidentMapProps> = ({
                         e.stopPropagation();
                         handleFocusIncident(inc.id);
                       }}
-                      className="text-blue-700 dark:text-blue-400 hover:underline font-sans text-[10px] flex items-center gap-0.5"
+                      className="map-link"
                     >
                       <span>Namierz</span>
-                      <ExternalLink className="w-2.5 h-2.5" />
+                      <ExternalLink className="icon-xs" />
                     </button>
                   </div>
 
                   {/* Mini lista obecnych ratowników (ich kolor na mapie pokrywa się z kolorem zdarzenia) */}
                   {state?.locationData?.users && state.locationData.users.length > 0 && (
-                    <div className="mt-1.5 flex flex-wrap gap-1">
+                    <div className="map-filter-list">
                       {state.locationData.users.map((usr, uIdx) => (
                         <span
                           key={uIdx}
                           style={{ borderColor: incTheme.hex }}
-                          className="inline-flex items-center gap-1 px-1.5 py-0.5 text-[9px] bg-white dark:bg-[#0f172a] text-neutral-800 dark:text-slate-200 border rounded font-mono shadow-2xs"
+                          className="map-live-tag"
                           title={`${usr.full_name} (${(usr.roles || []).join(', ')}) - ${usr.attendance_status === 'on_scene' ? 'Na miejscu' : 'W drodze'}`}
                         >
                           <span
                             style={{ backgroundColor: usr.attendance_status === 'on_scene' ? '#10b981' : '#f59e0b' }}
-                            className="w-1.5 h-1.5 rounded-full inline-block"
+                            className="dot-tiny"
                           />
                           <span>{usr.last_name || usr.first_name}</span>
                         </span>
@@ -593,8 +585,8 @@ export const LiveIncidentMap: React.FC<LiveIncidentMapProps> = ({
                   )}
 
                   {state?.error && (
-                    <div className="mt-1.5 flex items-start gap-1 text-[9px] text-amber-700 dark:text-amber-400 font-sans">
-                      <AlertTriangle className="w-3 h-3 shrink-0 mt-0.5" />
+                    <div className="map-card-note">
+                      <AlertTriangle className="icon-note" />
                       <span>{state.error}</span>
                     </div>
                   )}
@@ -604,39 +596,39 @@ export const LiveIncidentMap: React.FC<LiveIncidentMapProps> = ({
           </div>
 
           {/* Stopka panelu bocznego: Legenda kolorystyczna */}
-          <div className="p-2 bg-[#e4e2d5] dark:bg-[#161f2c] border-t border-[#b0b0b0] dark:border-slate-700 text-[10px] font-mono text-neutral-600 dark:text-slate-400">
-            <div className="flex items-center justify-between">
+          <div className="map-list-foot">
+            <div className="row-between">
               <span>Legenda znaczników:</span>
-              <span className="text-neutral-500 dark:text-slate-500">Kolor usera = Kolor zdarzenia</span>
+              <span className="text-muted-dim">Kolor usera = Kolor zdarzenia</span>
             </div>
-            <div className="mt-1 flex items-center gap-3">
-              <span className="flex items-center gap-1">
-                <span className="w-2 h-2 rounded-full bg-emerald-500" /> Na miejscu
+            <div className="legend-row">
+              <span className="field-inline">
+                <span className="dot-onscene" /> Na miejscu
               </span>
-              <span className="flex items-center gap-1">
-                <span className="w-2 h-2 rounded-full bg-amber-500" /> W drodze
+              <span className="field-inline">
+                <span className="dot-route" /> W drodze
               </span>
-              <span className="flex items-center gap-1">
-                <span className="w-2 h-2 bg-[#0a246a] border border-[#d4af37]" /> Remiza
+              <span className="field-inline">
+                <span className="dot-firehouse" /> Remiza
               </span>
             </div>
           </div>
         </aside>
 
         {/* Panel główny: Mapa interaktywna */}
-        <section className="flex-1 flex flex-col relative bg-[#d4d0c8] dark:bg-[#0b111a] overflow-hidden">
+        <section className="map-main">
           {/* Pasek narzędzi mapy */}
-          <div className="h-6 bg-[#ece9d8] dark:bg-[#161f2c] border-b border-[#808080] dark:border-slate-700 px-2 flex items-center justify-between text-[11px] font-sans shrink-0">
-            <div className="flex items-center gap-2">
-              <span className="font-semibold text-neutral-700 dark:text-slate-300 flex items-center gap-1">
-                <Compass className="w-3.5 h-3.5 text-blue-700 dark:text-blue-400" />
+          <div className="map-main-head">
+            <div className="row-gap-2">
+              <span className="map-main-head-title">
+                <Compass className="icon-map" />
                 <span>Widok taktyczny: OpenStreetMap (Satelita / Teren)</span>
               </span>
             </div>
 
-            <div className="flex items-center gap-2">
+            <div className="row-gap-2">
               {activeIncidentId && incidentsState[activeIncidentId] && (
-                <span className="text-[10px] font-mono text-neutral-700 dark:text-slate-300 hidden sm:inline">
+                <span className="map-main-coords">
                   Wybrane: <strong style={{ color: incidentsState[activeIncidentId].theme.hex }}>{incidentsState[activeIncidentId].incident.sub_category}</strong>
                 </span>
               )}
@@ -644,21 +636,21 @@ export const LiveIncidentMap: React.FC<LiveIncidentMapProps> = ({
           </div>
 
           {/* Kontener Mapy Leaflet */}
-          <div className="flex-1 w-full h-full relative">
+          <div className="map-canvas-frame">
             <div
               ref={mapContainerRef}
-              className="w-full h-full min-h-[400px] bg-[#e5e3df] dark:bg-[#0f172a]"
+              className="map-canvas"
               style={{ zIndex: 1 }}
             />
 
             {/* Pływający widget z szybkim centrowaniem */}
-            <div className="absolute bottom-3 right-3 z-10 flex flex-col gap-1">
+            <div className="map-overlay-actions">
               <button
                 onClick={handleResetView}
-                className="px-2.5 py-1 bg-white/95 dark:bg-[#1e293b]/95 hover:bg-white dark:hover:bg-[#1e293b] text-neutral-800 dark:text-slate-100 border border-[#707070] dark:border-slate-600 shadow-md rounded-xs font-sans text-xs flex items-center gap-1.5 cursor-pointer font-semibold"
+                className="map-reset-btn-alt"
                 title="Wyśrodkuj widok mapy na wszystkie obiekty"
               >
-                <Crosshair className="w-3.5 h-3.5 text-blue-700 dark:text-blue-400" />
+                <Crosshair className="icon-map" />
                 <span>Wycentruj wszystko</span>
               </button>
             </div>

@@ -10,7 +10,7 @@ export function getStoredTheme(): ThemeMode {
     const saved = localStorage.getItem(THEME_STORAGE_KEY);
     if (saved === 'dark' || saved === 'light') return saved;
   } catch {
-    // ignore storage errors
+    /* localStorage może być niedostępny (tryb prywatny) */
   }
   return 'light';
 }
@@ -23,7 +23,7 @@ export function applyTheme(theme: ThemeMode): void {
   try {
     localStorage.setItem(THEME_STORAGE_KEY, theme);
   } catch {
-    // ignore storage errors
+    /* pomijamy błąd zapisu */
   }
 }
 
@@ -133,7 +133,7 @@ export function useVerticalSplitter(storageKey: string, initialHeight = 260, min
       try {
         localStorage.setItem(storageKey, String(heightRef.current));
       } catch {
-        // ignore
+        /* uszkodzony zapis - wracamy do domyślnych */
       }
     };
 

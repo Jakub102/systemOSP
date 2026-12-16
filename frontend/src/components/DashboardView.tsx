@@ -50,37 +50,36 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     <div className="dash-scroll">
       <div className="dash-head">
         <div className="dash-head-title">
-          <LayoutDashboard className="w-4 h-4 text-blue-700 dark:text-blue-400" />
-          <span className="font-bold text-neutral-800 dark:text-slate-100">Pulpit Podsumowania Systemu (Dashboard Overview)</span>
+          <LayoutDashboard className="icon-dashboard" />
+          <span className="text-strong">Pulpit Podsumowania Systemu (Dashboard Overview)</span>
         </div>
         <span className="dash-head-meta">Brak aktywnych otwartych okien</span>
       </div>
 
       <div className="dash-grid">
-        {/* Karta 1: Użytkownicy i Obsada */}
         <div className="card">
           <div className="card-head">
             <div className="card-title">
-              <Users className="w-3.5 h-3.5" />
+              <Users className="icon-sm" />
               <span>Podsumowanie: Użytkownicy i Obsada</span>
             </div>
             <button 
               onClick={() => setActiveTab('users')}
               title="Otwórz kartę użytkowników"
-              className="card-btn cursor-pointer"
+              className="card-btn"
             >
-              <ExternalLink className="w-2.5 h-2.5" />
+              <ExternalLink className="icon-xs" />
             </button>
           </div>
           <div className="card-body">
             {!canManageUsers ? (
               <div className="stat-row">
                 <span className="stat-label">Dostęp do ewidencji członków:</span>
-                <span className="text-[10px] font-semibold text-neutral-600 dark:text-slate-400">Dla Zarządu OSP</span>
+                <span className="card-subtitle">Dla Zarządu OSP</span>
               </div>
             ) : usersError ? (
-              <div className="stat-row stat-row-hot">
-                <span className="stat-label-hot text-[10px]">{usersError}</span>
+              <div className="stat-row-hot">
+                <span className="stat-label-hot-sm">{usersError}</span>
               </div>
             ) : (
               <>
@@ -92,7 +91,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 </div>
                 <div className="stat-row">
                   <span className="stat-label">Gotowi do wyjazdu:</span>
-                  <span className="stat-value text-emerald-700 dark:text-emerald-400">
+                  <span className="stat-value-ok">
                     {usersLoading && users.length === 0 ? '...' : readyFirefightersCount}
                   </span>
                 </div>
@@ -114,39 +113,38 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             )}
             <button 
               onClick={() => setActiveTab('users')}
-              className="card-btn-open cursor-pointer"
+              className="card-btn-open"
             >
               Otwórz moduł użytkowników &rarr;
             </button>
           </div>
         </div>
 
-        {/* Karta 2: Alarmy i Stan Operacyjny */}
         <div className="card">
           <div className="card-head">
             <div className="card-title">
-              <AlertTriangle className="w-3.5 h-3.5" />
+              <AlertTriangle className="icon-sm" />
               <span>Podsumowanie: Stan Operacyjny (Alarmy)</span>
             </div>
             <button 
               onClick={() => setActiveTab('incidents')}
               title="Otwórz kartę zdarzeń"
-              className="card-btn cursor-pointer"
+              className="card-btn"
             >
-              <ExternalLink className="w-2.5 h-2.5" />
+              <ExternalLink className="icon-xs" />
             </button>
           </div>
           <div className="card-body">
             <div className="stat-row">
               <span className="stat-label">Meldunki w dobie (Łącznie):</span>
-              <span className="stat-value stat-value-dark">{incidents.length}</span>
+              <span className="stat-value-dark">{incidents.length}</span>
             </div>
-            <div className="stat-row stat-row-hot">
+            <div className="stat-row-hot">
               <span className="stat-label-hot">
-                <Flame className="w-3.5 h-3.5 animate-pulse" />
+                <Flame className="icon-sm-pulse" />
                 Akcje w toku (Dysponowane):
               </span>
-              <span className="stat-value stat-value-hot">{activeIncidentsCount}</span>
+              <span className="stat-value-hot">{activeIncidentsCount}</span>
             </div>
             <div className="stat-detail">
               <div className="stat-detail-row">
@@ -168,43 +166,42 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             </div>
             <button 
               onClick={() => setActiveTab('incidents')}
-              className="card-btn-open cursor-pointer"
+              className="card-btn-open"
             >
               Otwórz dziennik zdarzeń &rarr;
             </button>
           </div>
         </div>
 
-        {/* Karta 3: Lokalizacja Operacyjna GPS LIVE */}
         <div className="card">
           <div className="card-head">
             <div className="card-title">
-              <Navigation className="w-3.5 h-3.5 text-red-600 dark:text-red-400" />
+              <Navigation className="icon-danger" />
               <span>Lokalizacja Operacyjna (GPS LIVE)</span>
             </div>
             <button 
               onClick={() => setActiveTab('map')}
               title="Otwórz mapę operacyjną"
-              className="card-btn cursor-pointer"
+              className="card-btn"
             >
-              <ExternalLink className="w-2.5 h-2.5" />
+              <ExternalLink className="icon-xs" />
             </button>
           </div>
           <div className="card-body">
             <div className="stat-row">
               <span className="stat-label">Aktywne zdarzenia na mapie:</span>
-              <span className="stat-value text-red-700 dark:text-red-400 font-bold">{activeIncidentsCount}</span>
+              <span className="stat-value-alert">{activeIncidentsCount}</span>
             </div>
             <div className="stat-row">
               <span className="stat-label">Baza jednostki:</span>
-              <span className="stat-value text-neutral-800 dark:text-slate-200 text-[11px] truncate">
+              <span className="stat-value-compact">
                 {currentUser.firehouse?.name || 'Remiza OSP'}
               </span>
             </div>
             <div className="stat-detail">
               <div className="stat-detail-row">
                 <span>• Pozycjonowanie:</span>
-                <span className="stat-detail-val text-emerald-700 dark:text-emerald-400 font-semibold">GPS Telemetria LIVE</span>
+                <span className="stat-detail-val-ok">GPS Telemetria LIVE</span>
               </div>
               <div className="stat-detail-row">
                 <span>• Kolorystyka:</span>
@@ -213,7 +210,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             </div>
             <button 
               onClick={() => setActiveTab('map')}
-              className="card-btn-open cursor-pointer"
+              className="card-btn-open"
             >
               Otwórz mapę operacyjną &rarr;
             </button>
