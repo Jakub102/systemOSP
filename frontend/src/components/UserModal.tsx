@@ -90,7 +90,7 @@ export const UserModal: React.FC<UserModalProps> = ({
 
     const exists = form.role_ids.includes(roleId);
     if (exists && form.role_ids.length <= 1) {
-      return; // min: 1 rola wymagana przez UpdateUserRequest
+      return; // backend wymaga min. 1 roli
     }
     const nextRoleIds = exists
       ? form.role_ids.filter(id => id !== roleId)
@@ -100,7 +100,7 @@ export const UserModal: React.FC<UserModalProps> = ({
 
   return (
     <div className="modal-backdrop">
-      <div className="modal w-[560px] max-w-[95vw] max-h-[92vh] overflow-hidden">
+      <div className="modal-user">
         <div className="modal-head">
           <span className="modal-title">
             Edycja strażaka: {user.full_name} ({user.email || `ID #${user.id}`})
@@ -108,16 +108,16 @@ export const UserModal: React.FC<UserModalProps> = ({
           <button 
             type="button"
             onClick={onClose}
-            className="modal-close cursor-pointer"
+            className="modal-close"
           >
-            <X className="w-2.5 h-2.5"/>
+            <X className="icon-xs"/>
           </button>
         </div>
 
-        <form onSubmit={onSubmit} className="modal-form overflow-y-auto">
+        <form onSubmit={onSubmit} className="modal-form-scroll">
           {cannotManageTarget && (
-            <div className="p-2 bg-amber-100 dark:bg-amber-950/60 border border-amber-400 dark:border-amber-700 text-amber-900 dark:text-amber-200 text-[11px] flex items-start gap-2 rounded-xs">
-              <ShieldAlert className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+            <div className="modal-alert-warn">
+              <ShieldAlert className="icon-warn" />
               <span>
                 To konto posiada rolę <strong>Administrator</strong>. Modyfikacja danych i statusu Administratora jest możliwa wyłącznie przez innego Administratora.
               </span>
@@ -125,16 +125,15 @@ export const UserModal: React.FC<UserModalProps> = ({
           )}
 
           {error && (
-            <div className="p-2 bg-red-100 dark:bg-red-950/60 border border-red-400 dark:border-red-700 text-red-800 dark:text-red-200 text-[11px] flex items-start gap-2 rounded-xs">
-              <AlertTriangle className="w-4 h-4 text-red-600 dark:text-red-400 shrink-0 mt-0.5" />
+            <div className="modal-alert-error">
+              <AlertTriangle className="icon-danger-modal" />
               <span>{error}</span>
             </div>
           )}
 
-          {/* Dane podstawowe */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-            <div className="flex flex-col gap-0.5">
-              <label className="text-[10px] font-semibold text-neutral-700 dark:text-slate-300">Imię *:</label>
+          <div className="form-grid-2">
+            <div className="field-stack">
+              <label className="modal-label">Imię *:</label>
               <input 
                 type="text" 
                 required
@@ -146,8 +145,8 @@ export const UserModal: React.FC<UserModalProps> = ({
               />
             </div>
 
-            <div className="flex flex-col gap-0.5">
-              <label className="text-[10px] font-semibold text-neutral-700 dark:text-slate-300">Nazwisko *:</label>
+            <div className="field-stack">
+              <label className="modal-label">Nazwisko *:</label>
               <input 
                 type="text" 
                 required
@@ -159,8 +158,8 @@ export const UserModal: React.FC<UserModalProps> = ({
               />
             </div>
 
-            <div className="flex flex-col gap-0.5">
-              <label className="text-[10px] font-semibold text-neutral-700 dark:text-slate-300">Adres e-mail *:</label>
+            <div className="field-stack">
+              <label className="modal-label">Adres e-mail *:</label>
               <input 
                 type="email" 
                 required
@@ -168,32 +167,31 @@ export const UserModal: React.FC<UserModalProps> = ({
                 disabled={cannotManageTarget}
                 value={form.email} 
                 onChange={e => onChangeForm({ ...form, email: e.target.value })}
-                className="modal-input font-mono"
+                className="modal-input-mono"
               />
             </div>
 
-            <div className="flex flex-col gap-0.5">
-              <label className="text-[10px] font-semibold text-neutral-700 dark:text-slate-300">Telefon:</label>
+            <div className="field-stack">
+              <label className="modal-label">Telefon:</label>
               <input 
                 type="tel" 
                 maxLength={15}
                 disabled={cannotManageTarget}
                 value={form.phone_number} 
                 onChange={e => onChangeForm({ ...form, phone_number: e.target.value })}
-                className="modal-input font-mono"
+                className="modal-input-mono"
                 placeholder="np. 111222333"
               />
             </div>
           </div>
 
-          {/* Adres zamieszkania */}
-          <div className="pt-2 border-t border-[#c0c0c0] dark:border-slate-700">
-            <div className="text-[10px] font-bold uppercase tracking-wider text-neutral-500 dark:text-slate-400 mb-1.5">
+          <div className="form-section">
+            <div className="modal-section-title-spaced">
               Adres zamieszkania
             </div>
-            <div className="grid grid-cols-12 gap-2">
-              <div className="col-span-4 flex flex-col gap-0.5">
-                <label className="text-[10px] font-semibold text-neutral-700 dark:text-slate-300">Kod (XX-XXX):</label>
+            <div className="form-grid-address">
+              <div className="col-4-stack">
+                <label className="modal-label">Kod (XX-XXX):</label>
                 <input
                   type="text"
                   maxLength={20}
@@ -201,11 +199,11 @@ export const UserModal: React.FC<UserModalProps> = ({
                   value={form.postal_code}
                   onChange={e => onChangeForm({ ...form, postal_code: e.target.value })}
                   placeholder="81-222"
-                  className="modal-input font-mono"
+                  className="modal-input-mono"
                 />
               </div>
-              <div className="col-span-8 flex flex-col gap-0.5">
-                <label className="text-[10px] font-semibold text-neutral-700 dark:text-slate-300">Miejscowość:</label>
+              <div className="col-8-stack">
+                <label className="modal-label">Miejscowość:</label>
                 <input
                   type="text"
                   maxLength={100}
@@ -216,8 +214,8 @@ export const UserModal: React.FC<UserModalProps> = ({
                   className="modal-input"
                 />
               </div>
-              <div className="col-span-6 flex flex-col gap-0.5">
-                <label className="text-[10px] font-semibold text-neutral-700 dark:text-slate-300">Ulica:</label>
+              <div className="col-6-stack">
+                <label className="modal-label">Ulica:</label>
                 <input
                   type="text"
                   maxLength={120}
@@ -228,8 +226,8 @@ export const UserModal: React.FC<UserModalProps> = ({
                   className="modal-input"
                 />
               </div>
-              <div className="col-span-3 flex flex-col gap-0.5">
-                <label className="text-[10px] font-semibold text-neutral-700 dark:text-slate-300">Nr domu:</label>
+              <div className="col-3-stack">
+                <label className="modal-label">Nr domu:</label>
                 <input
                   type="text"
                   maxLength={20}
@@ -237,11 +235,11 @@ export const UserModal: React.FC<UserModalProps> = ({
                   value={form.house_number}
                   onChange={e => onChangeForm({ ...form, house_number: e.target.value })}
                   placeholder="104"
-                  className="modal-input font-mono"
+                  className="modal-input-mono"
                 />
               </div>
-              <div className="col-span-3 flex flex-col gap-0.5">
-                <label className="text-[10px] font-semibold text-neutral-700 dark:text-slate-300">Nr lokalu:</label>
+              <div className="col-3-stack">
+                <label className="modal-label">Nr lokalu:</label>
                 <input
                   type="text"
                   maxLength={20}
@@ -249,16 +247,15 @@ export const UserModal: React.FC<UserModalProps> = ({
                   value={form.apartment_number}
                   onChange={e => onChangeForm({ ...form, apartment_number: e.target.value })}
                   placeholder="5"
-                  className="modal-input font-mono"
+                  className="modal-input-mono"
                 />
               </div>
             </div>
           </div>
 
-          {/* Gotowość i Status konta */}
-          <div className="pt-2 border-t border-[#c0c0c0] dark:border-slate-700 grid grid-cols-1 sm:grid-cols-2 gap-2">
-            <div className="flex flex-col gap-0.5">
-              <label className="text-[10px] font-semibold text-neutral-700 dark:text-slate-300">Gotowość bojowa:</label>
+          <div className="form-section-grid">
+            <div className="field-stack">
+              <label className="modal-label">Gotowość bojowa:</label>
               <select
                 disabled={cannotManageTarget || !form.is_active}
                 value={form.readiness_status}
@@ -270,8 +267,8 @@ export const UserModal: React.FC<UserModalProps> = ({
               </select>
             </div>
 
-            <div className="flex flex-col gap-0.5">
-              <label className="text-[10px] font-semibold text-neutral-700 dark:text-slate-300">Status konta:</label>
+            <div className="field-stack">
+              <label className="modal-label">Status konta:</label>
               <select
                 disabled={cannotManageTarget || isEditingSelf}
                 value={form.is_active ? 'true' : 'false'}
@@ -292,17 +289,16 @@ export const UserModal: React.FC<UserModalProps> = ({
             </div>
           </div>
 
-          {/* Role w jednostce */}
-          <div className="pt-2 border-t border-[#c0c0c0] dark:border-slate-700">
-            <div className="flex items-center justify-between mb-1.5">
-              <span className="text-[10px] font-bold uppercase tracking-wider text-neutral-500 dark:text-slate-400">
+          <div className="form-section">
+            <div className="row-between-spaced">
+              <span className="modal-section-title">
                 Przypisane role (min. 1)
               </span>
-              <span className="text-[10px] font-mono text-neutral-500 dark:text-slate-400">
+              <span className="modal-meta">
                 Wybrano: {form.role_ids.length}
               </span>
             </div>
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5 p-2 bg-white dark:bg-[#0f172a] border border-[#7f9db9] dark:border-slate-600 rounded-xs">
+            <div className="roles-grid">
               {INVITATION_ROLES.map(role => {
                 const checked = form.role_ids.includes(role.id);
                 const disabled =
@@ -313,18 +309,16 @@ export const UserModal: React.FC<UserModalProps> = ({
                 return (
                   <label
                     key={role.id}
-                    className={`flex items-center gap-1.5 text-[11px] select-none ${
-                      disabled ? 'opacity-60 cursor-not-allowed' : 'cursor-pointer'
-                    }`}
+                    className={disabled ? 'role-option-disabled' : 'role-option'}
                   >
                     <input
                       type="checkbox"
                       checked={checked}
                       disabled={disabled}
                       onChange={() => toggleRole(role.id, role.name)}
-                      className="rounded-xs"
+                      className="checkbox-input"
                     />
-                    <span className={checked ? 'font-semibold text-neutral-900 dark:text-slate-100' : 'text-neutral-600 dark:text-slate-400'}>
+                    <span className={checked ? 'role-label-checked' : 'role-label'}>
                       {role.label}
                     </span>
                   </label>
@@ -333,8 +327,7 @@ export const UserModal: React.FC<UserModalProps> = ({
             </div>
           </div>
 
-          {/* Metadane logowania */}
-          <div className="text-[10px] font-mono text-neutral-500 dark:text-slate-400 flex flex-wrap justify-between gap-2 pt-1">
+          <div className="meta-line">
             <span>Ostatnie logowanie: {user.last_login ? formatDateTime(user.last_login) : 'Brak'}</span>
             <span>Utworzono: {user.created_at ? formatDateTime(user.created_at) : '—'}</span>
           </div>
@@ -343,16 +336,16 @@ export const UserModal: React.FC<UserModalProps> = ({
             <button 
               type="button"
               onClick={onClose}
-              className="btn-ghost cursor-pointer"
+              className="btn-ghost"
             >
               Anuluj
             </button>
             <button 
               type="submit"
               disabled={saving || cannotManageTarget}
-              className="btn-primary cursor-pointer flex items-center gap-1.5 disabled:opacity-50 disabled:cursor-not-allowed"
+              className="btn-primary-action"
             >
-              <Save className="w-3 h-3" />
+              <Save className="icon-xs2" />
               <span>{saving ? 'Zapisywanie...' : 'Zapisz zmiany'}</span>
             </button>
           </div>

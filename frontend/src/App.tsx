@@ -186,7 +186,6 @@ export default function App() {
   const [closingIncident, setClosingIncident] = useState(false);
   const [flashMsg, setFlashMsg] = useState("");
 
-  // Stan formularza nowego incydentu dla administratora
   const [newIncForm, setNewIncForm] = useState({
     main_category: "F" as MainCategory,
     sub_category: "",
@@ -200,7 +199,6 @@ export default function App() {
   const [incidentFormError, setIncidentFormError] = useState("");
   const [incidentFormSuccess, setIncidentFormSuccess] = useState("");
 
-  // Stan modułu zaproszeń
   const [invitationsList, setInvitationsList] = useState<PendingInvitation[]>([]);
   const [invitationsLoading, setInvitationsLoading] = useState(false);
   const [inviteEmail, setInviteEmail] = useState("");
@@ -335,8 +333,6 @@ export default function App() {
       });
       setLoginForm({ email: invitation?.email ?? "", password: "" });
 
-      // Token został jednorazowo wykorzystany — usuwamy go z adresu,
-      // żeby odświeżenie strony nie próbowało weryfikować zużytego zaproszenia.
       const url = new URL(window.location.href);
       if (url.searchParams.has("token")) {
         url.searchParams.delete("token");
@@ -359,7 +355,6 @@ export default function App() {
     try {
       if (getStoredToken()) await api.logout();
     } catch {
-      // sieć może nie odpowiadać — sesję czyścimy lokalnie
     }
     clearSession();
     setCurrentUser(null);
@@ -524,8 +519,6 @@ export default function App() {
     const willExpand = !existing?.expanded;
 
     setIncidentMembersState((prev) => {
-      // Rozwinięte może być tylko jedno zdarzenie naraz — pozostałe zwijamy,
-      // zachowując ich wcześniej pobraną listę członków w pamięci podręcznej.
       const next: Record<string, IncidentMembersState> = {};
       for (const [id, state] of Object.entries(prev)) {
         next[id] = {
@@ -732,7 +725,6 @@ export default function App() {
           : prev,
       );
     } catch {
-      // lista już zawiera podstawowe dane użytkownika
     }
   };
 
@@ -1036,7 +1028,6 @@ export default function App() {
   const selectedIncident =
     incidents.find((i) => i.id === selectedIncidentId) ?? undefined;
 
-  // ===== Ekran logowania / rejestracji =====
   if (!currentUser) {
     return (
       <AuthScreen
@@ -1061,10 +1052,8 @@ export default function App() {
     );
   }
 
-  // ===== Ekran Główny Pulpitu =====
   return (
     <div className="app-shell">
-      {/* Pasek Boczny / Nawigacja */}
       <Sidebar
         currentUser={currentUser}
         activeTab={activeTab}
@@ -1078,7 +1067,6 @@ export default function App() {
         onClearSearch={() => setSearchTerm("")}
       />
 
-      {/* Główny Obszar Roboczy */}
       <div className="workspace">
         {activeTab === "dashboard" ? (
           <DashboardView
@@ -1181,7 +1169,6 @@ export default function App() {
         )}
       </div>
 
-      {/* Dialog Modala: Edycja Użytkownika */}
       <UserModal
         isOpen={userModal.open}
         user={userModal.user}
@@ -1202,7 +1189,6 @@ export default function App() {
         onSubmit={handleSaveUser}
       />
 
-      {/* Dialog Modala: Nowe Zgłoszenie Incydentu */}
       <IncidentModal
         isOpen={incidentModal.open}
         data={incidentModal.data}

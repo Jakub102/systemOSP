@@ -62,7 +62,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
       <div className="win-frame">
         <div className="win-titlebar">
           <div className="win-title">
-            <ShieldAlert className="w-3.5 h-3.5 text-red-400" />
+            <ShieldAlert className="icon-logout" />
             <span>FireOS WinBox - SWD PSP [Logowanie do Węzła]</span>
           </div>
         </div>
@@ -72,14 +72,14 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
             <button
               type="button"
               onClick={() => { setAuthView('login'); setLoginError(''); }}
-              className={`tab-btn ${authView === 'login' ? 'tab-btn-active' : 'tab-btn-inactive'}`}
+              className={authView === 'login' ? 'tab-btn-active' : 'tab-btn-inactive'}
             >
               Połącz z serwerem (Login)
             </button>
             <button
               type="button"
               onClick={() => { setAuthView('register'); setLoginError(''); }}
-              className={`tab-btn ${authView === 'register' ? 'tab-btn-active' : 'tab-btn-inactive'}`}
+              className={authView === 'register' ? 'tab-btn-active' : 'tab-btn-inactive'}
             >
               Nowe konto (Rejestracja)
             </button>
@@ -93,12 +93,12 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
           >
             {theme === 'dark' ? (
               <>
-                <Sun className="w-3 h-3 text-amber-400" />
+                <Sun className="icon-lock" />
                 <span>Jasny</span>
               </>
             ) : (
               <>
-                <Moon className="w-3 h-3 text-slate-600" />
+                <Moon className="icon-user-muted" />
                 <span>Ciemny</span>
               </>
             )}
@@ -106,15 +106,15 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
         </div>
 
         {loginError && (
-          <div className="msg msg-error">
-            <AlertTriangle className="w-3.5 h-3.5 text-red-600 dark:text-red-400 shrink-0" />
+          <div className="msg-error">
+            <AlertTriangle className="icon-danger-shrink" />
             <span>{loginError}</span>
           </div>
         )}
 
         {regSuccess && authView === 'login' && (
-          <div className="msg msg-success">
-            <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+          <div className="msg-success">
+            <CheckCircle2 className="icon-success" />
             <span>{regSuccess}</span>
           </div>
         )}
@@ -124,7 +124,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
             <form onSubmit={onLoginSubmit} className="auth-form">
               <div className="field-row">
                 <label className="field-label">
-                  <Mail className="w-3.5 h-3.5 text-neutral-500" />
+                  <Mail className="icon-field" />
                   Adres e-mail:
                 </label>
                 <input 
@@ -132,14 +132,14 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                   required
                   value={loginForm.email} 
                   onChange={e => setLoginForm({...loginForm, email: e.target.value})}
-                  className="field-input field-input-bold"
+                  className="field-input-bold"
                   placeholder="np. jan.kowalski@osp.pl"
                 />
               </div>
 
               <div className="field-row">
                 <label className="field-label">
-                  <KeyRound className="w-3.5 h-3.5 text-neutral-500" />
+                  <KeyRound className="icon-field" />
                   Hasło dostępu:
                 </label>
                 <input 
@@ -154,31 +154,31 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
 
               <div className="form-footer">
                 <div className="form-note">
-                  Urządzenie: <span className="font-bold text-neutral-700 dark:text-slate-200">Web Panel</span>
+                  Urządzenie: <span className="text-label-strong">Web Panel</span>
                 </div>
                 <button 
                   type="submit"
                   disabled={authLoading}
                   className="btn-login"
                 >
-                  <Lock className="w-3.5 h-3.5 text-blue-700 dark:text-blue-200" />
+                  <Lock className="icon-login" />
                   <span>{authLoading ? 'Łączenie...' : 'Połącz (Connect)'}</span>
                 </button>
               </div>
             </form>
           ) : (
-            <form onSubmit={onRegisterSubmit} className="auth-form auth-form-tight">
+            <form onSubmit={onRegisterSubmit} className="auth-form-tight">
               <div className="invite-box">
                 {invitationError ? (
                   <div className="invite-warn">
-                    <AlertTriangle className="w-3.5 h-3.5 text-red-600 shrink-0 mt-px" />
+                    <AlertTriangle className="icon-error-sm" />
                     <span>{invitationError}</span>
                   </div>
                 ) : invitation ? (
                   <div className="invite-ok">
                     <div className="invite-ok-row">
-                      <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-                      <span>Ważne zaproszenie dla: <span className="font-bold">{invitation.email}</span></span>
+                      <CheckCircle2 className="icon-success-solid" />
+                      <span>Ważne zaproszenie dla: <span className="text-strong-inline">{invitation.email}</span></span>
                     </div>
                     <div className="invite-meta">
                       {invitation.expires_at
@@ -188,7 +188,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                   </div>
                 ) : (
                   <div className="invite-wait">
-                    <ShieldAlert className="w-3.5 h-3.5 shrink-0" />
+                    <ShieldAlert className="icon-sm-shrink" />
                     <span>Sprawdzanie tokenu zaproszenia...</span>
                   </div>
                 )}
@@ -196,7 +196,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
 
               <div className="field-row">
                 <label className="field-label">
-                  <User className="w-3.5 h-3.5 text-neutral-500" />
+                  <User className="icon-field" />
                   Imię:
                 </label>
                 <input 
@@ -204,14 +204,14 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                   required
                   value={regForm.first_name} 
                   onChange={e => setRegForm({...regForm, first_name: e.target.value})}
-                  className="field-input field-input-bold"
+                  className="field-input-bold"
                   placeholder="np. Jan"
                 />
               </div>
 
               <div className="field-row">
                 <label className="field-label">
-                  <ShieldCheck className="w-3.5 h-3.5 text-neutral-500" />
+                  <ShieldCheck className="icon-field" />
                   Nazwisko:
                 </label>
                 <input 
@@ -226,7 +226,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
 
               <div className="field-row">
                 <label className="field-label">
-                  <Phone className="w-3.5 h-3.5 text-neutral-500" />
+                  <Phone className="icon-field" />
                   Telefon:
                 </label>
                 <input 
@@ -242,7 +242,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
 
               <div className="field-row">
                 <label className="field-label">
-                  <KeyRound className="w-3.5 h-3.5 text-neutral-500" />
+                  <KeyRound className="icon-field" />
                   Hasło:
                 </label>
                 <input 
@@ -258,7 +258,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
 
               <div className="field-row">
                 <label className="field-label">
-                  <KeyRound className="w-3.5 h-3.5 text-neutral-500" />
+                  <KeyRound className="icon-field" />
                   Powtórz hasło:
                 </label>
                 <input 
@@ -272,7 +272,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                 />
               </div>
 
-              <div className="form-footer form-footer-end">
+              <div className="form-footer-end">
                 <button 
                   type="button"
                   onClick={() => setAuthView('login')}
@@ -285,7 +285,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                   disabled={authLoading || !!invitationError || !registerToken}
                   className="btn-success"
                 >
-                  <Save className="w-3.5 h-3.5" />
+                  <Save className="icon-sm" />
                   <span>{authLoading ? 'Rejestrowanie...' : 'Zarejestruj konto'}</span>
                 </button>
               </div>

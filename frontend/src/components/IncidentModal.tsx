@@ -25,14 +25,14 @@ export const IncidentModal: React.FC<IncidentModalProps> = ({
 
   return (
     <div className="modal-backdrop">
-      <div className="modal w-[460px]">
+      <div className="modal-incident">
         <div className="modal-head">
           <span className="modal-title">Rejestracja Nowego Zgłoszenia Alarmowego</span>
           <button 
             onClick={onClose}
-            className="modal-close cursor-pointer"
+            className="modal-close"
           >
-            <X className="w-2.5 h-2.5"/>
+            <X className="icon-xs"/>
           </button>
         </div>
 
@@ -95,7 +95,7 @@ export const IncidentModal: React.FC<IncidentModalProps> = ({
               step="any"
               value={Number.isFinite(data.latitude) ? data.latitude : ''} 
               onChange={e => onChangeData({ ...data, latitude: parseFloat(e.target.value) })}
-              className="modal-input font-mono"
+              className="modal-input-mono"
               placeholder="52.21584"
             />
           </div>
@@ -108,25 +108,25 @@ export const IncidentModal: React.FC<IncidentModalProps> = ({
               step="any"
               value={Number.isFinite(data.longitude) ? data.longitude : ''} 
               onChange={e => onChangeData({ ...data, longitude: parseFloat(e.target.value) })}
-              className="modal-input font-mono"
+              className="modal-input-mono"
               placeholder="21.01121"
             />
           </div>
 
-          <div className="field-row field-row-top">
-            <label className="modal-label pt-1">Opis sytuacji:</label>
+          <div className="field-row-top">
+            <label className="modal-label-top">Opis sytuacji:</label>
             <textarea 
               rows={3}
               value={data.description || ''} 
               onChange={e => onChangeData({ ...data, description: e.target.value })}
-              className="modal-input resize-none"
+              className="modal-input-area"
               placeholder="Krótki opis zagrożenia, osoby poszkodowane itp."
             />
           </div>
 
           {error && (
-            <div className="mx-2 mb-2 px-2 py-1 bg-red-100 dark:bg-red-950/60 border border-red-400 dark:border-red-700 text-red-800 dark:text-red-200 text-[10px] font-mono flex items-start gap-1">
-              <AlertTriangle className="w-3 h-3 mt-0.5 shrink-0" />
+            <div className="modal-alert-error-compact">
+              <AlertTriangle className="icon-xs-top" />
               <span>{error}</span>
             </div>
           )}
@@ -135,16 +135,16 @@ export const IncidentModal: React.FC<IncidentModalProps> = ({
             <button 
               type="button"
               onClick={onClose}
-              className="btn-ghost cursor-pointer"
+              className="btn-ghost"
             >
               Anuluj
             </button>
             <button 
               type="submit"
               disabled={saving}
-              className="btn-danger cursor-pointer flex items-center gap-1.5 disabled:opacity-50"
+              className="btn-danger-action"
             >
-              <AlertTriangle className="w-3 h-3" />
+              <AlertTriangle className="icon-xs2" />
               <span>{saving ? 'Rejestrowanie...' : 'Zarejestruj Zgłoszenie'}</span>
             </button>
           </div>
