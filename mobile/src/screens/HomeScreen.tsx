@@ -64,14 +64,12 @@ const openAndroidSettings = (action: string) => {
 
 function SettingRow({
   label,
-  hint,
   state,
   onPress,
   styles,
   last,
 }: {
   label: string;
-  hint: string;
   // true: nadane, false: brak, null: sprawdzam, undefined: nie da sie sprawdzic
   state?: boolean | null;
   onPress: () => void;
@@ -95,7 +93,6 @@ function SettingRow({
     >
       <View style={styles.settingTextWrap}>
         <Text style={styles.settingLabel}>{label}</Text>
-        <Text style={styles.settingHint}>{hint}</Text>
       </View>
       <Text
         style={[
@@ -224,7 +221,7 @@ export default function HomeScreen({ navigation }: Props) {
 
     Alert.alert(
       "Zgoda na lokalizację",
-      'Aby remiza widziała, że jesteś w drodze, ustaw dostęp do lokalizacji na "Zezwalaj zawsze".',
+      'Ustaw dostęp do lokalizacji na "Zezwalaj zawsze".',
       [
         { text: "Anuluj", style: "cancel" },
         {
@@ -314,14 +311,12 @@ export default function HomeScreen({ navigation }: Props) {
 
             <SettingRow
               label="POWIADOMIENIA"
-              hint="Bez nich alarm w ogóle nie dotrze."
               state={notificationsGranted}
               onPress={handleNotificationPermission}
               styles={styles}
             />
             <SettingRow
               label="LOKALIZACJA W TLE"
-              hint="Pozwala remizie widzieć, że jesteś w drodze."
               state={
                 locationPermission === null
                   ? null
@@ -332,13 +327,11 @@ export default function HomeScreen({ navigation }: Props) {
             />
             <SettingRow
               label="TRYB NIE PRZESZKADZAĆ"
-              hint="Zezwól aplikacji przebić ciszę nocną."
               onPress={() => openAndroidSettings(DND_SETTINGS)}
               styles={styles}
             />
             <SettingRow
               label="OPTYMALIZACJA BATERII"
-              hint="Wyłącz ją, inaczej telefon uśpi aplikację."
               onPress={() => openAndroidSettings(BATTERY_SETTINGS)}
               styles={styles}
               last
@@ -492,12 +485,6 @@ const makeStyles = (c: Palette) =>
   settingRowLast: {},
   settingTextWrap: { flex: 1, paddingRight: 12 },
   settingLabel: { color: c.textLight, fontSize: 14, fontWeight: "900" },
-  settingHint: {
-    color: c.textDim,
-    fontSize: 12,
-    fontWeight: "600",
-    marginTop: 2,
-  },
   settingValue: {
     color: c.textDim,
     fontSize: 13,
