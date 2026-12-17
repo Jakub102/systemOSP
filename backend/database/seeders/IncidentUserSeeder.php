@@ -15,6 +15,172 @@ class IncidentUserSeeder extends Seeder
         // Remiza OSP Gdynia (ul. Morska 100): 54.52200, 18.52500
         // Promień dotarcia (on_scene): <= 100 m od remizy
 
+        // Zakończony incydent INC-1001 (ID 1) — uczestnicy do raportu po zdarzeniu
+        DB::table('incident_user')->insert([
+            [
+                'incident_id' => 1,
+                'user_id' => 4, // Piotr Wiśniewski (Naczelnik, Dowódca)
+                'attendance_status' => 'on_scene',
+                'confirmed_latitude' => 54.52205,
+                'confirmed_longitude' => 18.52505,
+                'confirmed_at' => $now->copy()->subHours(6)->addMinutes(4),
+                'created_at' => $now,
+                'updated_at' => $now,
+            ],
+            [
+                'incident_id' => 1,
+                'user_id' => 3, // Adam Nowak (Dowódca, Kierowca)
+                'attendance_status' => 'on_scene',
+                'confirmed_latitude' => 54.52202,
+                'confirmed_longitude' => 18.52498,
+                'confirmed_at' => $now->copy()->subHours(6)->addMinutes(5),
+                'created_at' => $now,
+                'updated_at' => $now,
+            ],
+            [
+                'incident_id' => 1,
+                'user_id' => 5, // Michał Wójcik (Kierowca, Ratownik)
+                'attendance_status' => 'on_scene',
+                'confirmed_latitude' => 54.52195,
+                'confirmed_longitude' => 18.52510,
+                'confirmed_at' => $now->copy()->subHours(6)->addMinutes(5),
+                'created_at' => $now,
+                'updated_at' => $now,
+            ],
+            [
+                'incident_id' => 1,
+                'user_id' => 6, // Tomasz Kamiński (Ratownik)
+                'attendance_status' => 'on_scene',
+                'confirmed_latitude' => 54.52210,
+                'confirmed_longitude' => 18.52500,
+                'confirmed_at' => $now->copy()->subHours(6)->addMinutes(6),
+                'created_at' => $now,
+                'updated_at' => $now,
+            ],
+            [
+                'incident_id' => 1,
+                'user_id' => 8, // Łukasz Szymański (Ratownik)
+                'attendance_status' => 'on_scene',
+                'confirmed_latitude' => 54.52190,
+                'confirmed_longitude' => 18.52490,
+                'confirmed_at' => $now->copy()->subHours(6)->addMinutes(7),
+                'created_at' => $now,
+                'updated_at' => $now,
+            ],
+            [
+                'incident_id' => 1,
+                'user_id' => 9, // Marcin Dąbrowski (odrzucił)
+                'attendance_status' => 'rejected',
+                'confirmed_latitude' => null,
+                'confirmed_longitude' => null,
+                'confirmed_at' => $now->copy()->subHours(6)->addMinutes(2),
+                'created_at' => $now,
+                'updated_at' => $now,
+            ],
+        ]);
+
+        // Zakończony incydent INC-1002 (ID 2) — wypadek drogowy
+        DB::table('incident_user')->insert([
+            [
+                'incident_id' => 2,
+                'user_id' => 3, // Adam Nowak
+                'attendance_status' => 'on_scene',
+                'confirmed_latitude' => 54.52204,
+                'confirmed_longitude' => 18.52502,
+                'confirmed_at' => $now->copy()->subDays(1)->addMinutes(4),
+                'created_at' => $now,
+                'updated_at' => $now,
+            ],
+            [
+                'incident_id' => 2,
+                'user_id' => 7, // Kamil Zieliński
+                'attendance_status' => 'on_scene',
+                'confirmed_latitude' => 54.52198,
+                'confirmed_longitude' => 18.52495,
+                'confirmed_at' => $now->copy()->subDays(1)->addMinutes(5),
+                'created_at' => $now,
+                'updated_at' => $now,
+            ],
+            [
+                'incident_id' => 2,
+                'user_id' => 11, // Maciej Jankowski
+                'attendance_status' => 'on_scene',
+                'confirmed_latitude' => 54.52212,
+                'confirmed_longitude' => 18.52508,
+                'confirmed_at' => $now->copy()->subDays(1)->addMinutes(6),
+                'created_at' => $now,
+                'updated_at' => $now,
+            ],
+            [
+                'incident_id' => 2,
+                'user_id' => 10, // Paweł Kozłowski
+                'attendance_status' => 'on_scene',
+                'confirmed_latitude' => 54.52200,
+                'confirmed_longitude' => 18.52500,
+                'confirmed_at' => $now->copy()->subDays(1)->addMinutes(6),
+                'created_at' => $now,
+                'updated_at' => $now,
+            ],
+        ]);
+
+        // Zakończony incydent INC-1003 (ID 3) — zasłabnięcie (40 min -> 1 godz. rozp.)
+        DB::table('incident_user')->insert([
+            [
+                'incident_id' => 3,
+                'user_id' => 3, // Adam Nowak
+                'attendance_status' => 'on_scene',
+                'confirmed_latitude' => 54.52202,
+                'confirmed_longitude' => 18.52501,
+                'confirmed_at' => $now->copy()->subHours(3)->addMinutes(3),
+                'created_at' => $now,
+                'updated_at' => $now,
+            ],
+            [
+                'incident_id' => 3,
+                'user_id' => 6, // Tomasz Kamiński
+                'attendance_status' => 'on_scene',
+                'confirmed_latitude' => 54.52198,
+                'confirmed_longitude' => 18.52497,
+                'confirmed_at' => $now->copy()->subHours(3)->addMinutes(4),
+                'created_at' => $now,
+                'updated_at' => $now,
+            ],
+            [
+                'incident_id' => 3,
+                'user_id' => 13, // Marek Krawczyk
+                'attendance_status' => 'on_scene',
+                'confirmed_latitude' => 54.52206,
+                'confirmed_longitude' => 18.52504,
+                'confirmed_at' => $now->copy()->subHours(3)->addMinutes(5),
+                'created_at' => $now,
+                'updated_at' => $now,
+            ],
+        ]);
+
+        // Zakończony incydent INC-1004 (ID 4) — alarm AFAP (25 min -> 1 godz. rozp.)
+        DB::table('incident_user')->insert([
+            [
+                'incident_id' => 4,
+                'user_id' => 4, // Piotr Wiśniewski
+                'attendance_status' => 'on_scene',
+                'confirmed_latitude' => 54.52205,
+                'confirmed_longitude' => 18.52503,
+                'confirmed_at' => $now->copy()->subHours(2)->addMinutes(3),
+                'created_at' => $now,
+                'updated_at' => $now,
+            ],
+            [
+                'incident_id' => 4,
+                'user_id' => 5, // Michał Wójcik
+                'attendance_status' => 'on_scene',
+                'confirmed_latitude' => 54.52194,
+                'confirmed_longitude' => 18.52508,
+                'confirmed_at' => $now->copy()->subHours(2)->addMinutes(4),
+                'created_at' => $now,
+                'updated_at' => $now,
+            ],
+        ]);
+
         // Incydent INC-1005 (ID 5) — część zespołu zebrana, część w drodze
         DB::table('incident_user')->insert([
             [

@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Http\Controllers\Api\Auth;
 
 use App\Models\FcmToken;
@@ -12,14 +14,23 @@ class LogoutController
     {
         $account = $request->user();
         $user = $account?->user;
+        $currentToken = $account?->currentAccessToken();
 
-        if ($user && is_string($request->input('fcm_token')) && $request->input('fcm_token') !== '') {
-            FcmToken::where('user_id', $user->id)
-                ->where('token', $request->input('fcm_token'))
-                ->delete();
+        if ($user) {
+            $fcmToken = $request->input('fcm_token');
+
+            if (is_string($fcmToken) && $fcmToken !== '') {
+                FcmToken::where('user_id', $user->id)
+                    ->where('token', $fcmToken)
+                    ->delete();
+            } elseif (is_string($currentToken?->name) && $currentToken->name !== '') {
+                FcmToken::where('user_id', $user->id)
+                    ->where('device_name', $currentToken->name)
+                    ->delete();
+            }
         }
 
-        $account?->currentAccessToken()?->delete();
+        $currentToken?->delete();
 
         return response()->json([
             'message' => __('auth.logout'),

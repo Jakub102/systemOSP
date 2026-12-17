@@ -14,9 +14,12 @@ class InvitationResource extends JsonResource
         return [
             'id' => $this->id,
             'email' => $this->email,
-            'expires_at' => $this->expires_at?->toIso8601String(),
-            'firehouse' => $this->whenLoaded('firehouse', fn () => $this->firehouse?->name),
+            'role_id' => $this->role_id,
+            'role_name' => $this->whenLoaded('role', fn () => $this->role?->display_name),
             'role' => $this->whenLoaded('role', fn () => $this->role?->display_name),
+            'firehouse' => $this->whenLoaded('firehouse', fn () => $this->firehouse?->name),
+            'expires_at' => $this->expires_at?->toIso8601String(),
+            'created_at' => $this->created_at?->toIso8601String(),
         ];
     }
 }

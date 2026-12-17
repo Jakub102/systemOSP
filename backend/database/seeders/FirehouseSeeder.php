@@ -2,9 +2,9 @@
 
 namespace Database\Seeders;
 
+use Carbon\Carbon;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
-use Carbon\Carbon;
 
 class FirehouseSeeder extends Seeder
 {
@@ -23,7 +23,7 @@ class FirehouseSeeder extends Seeder
                 'longitude' => 18.52500,
                 'created_at' => $now,
                 'updated_at' => $now,
-            ]
+            ],
         ]);
     }
 }

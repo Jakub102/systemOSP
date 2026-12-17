@@ -6,9 +6,9 @@ use App\Http\Requests\Api\Auth\LoginRequest;
 use App\Http\Resources\UserResource;
 use App\Models\Account;
 use Illuminate\Http\JsonResponse;
-use Illuminate\Support\Str;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 class LoginController
@@ -20,8 +20,9 @@ class LoginController
 
         if (RateLimiter::tooManyAttempts($throttleKey, 5)) {
             $seconds = RateLimiter::availableIn($throttleKey);
+
             return response()->json([
-                'message' => __('auth.throttle', ['seconds' => $seconds])
+                'message' => __('auth.throttle', ['seconds' => $seconds]),
             ], 429);
         }
 
@@ -29,28 +30,28 @@ class LoginController
             ->with(['user.roles', 'user.firehouse'])
             ->first();
 
-        if (!$account || !Hash::check($request->password, $account->password)) {
+        if (! $account || ! Hash::check($request->password, $account->password)) {
             RateLimiter::hit($throttleKey, 60);
             throw ValidationException::withMessages([
-                'email' => [__('auth.failed')]
+                'email' => [__('auth.failed')],
             ]);
         }
 
-        if (!$account->user?->is_active) {
+        if (! $account->user?->is_active) {
             return response()->json([
-                'message' => __('auth.inactive')
+                'message' => __('auth.inactive'),
             ], 403);
         }
 
         RateLimiter::clear($throttleKey);
-        
+
         $account->user->update(['last_login' => now()]);
-        
+
         $account->tokens()->where('name', $request->device_name)->delete();
 
         return response()->json([
             'token' => $account->createToken($request->device_name)->plainTextToken,
-            'user' => new UserResource($account->user)
+            'user' => new UserResource($account->user),
         ], 200);
     }
 }

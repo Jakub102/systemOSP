@@ -125,17 +125,16 @@ class DeviceTokenAndAlarmTest extends TestCase
 
         // Mock Firebase Messaging::sendMulticast
         $capturedTokens = [];
-        $capturedTime = null;
+        $capturedPayload = [];
 
         $messagingMock = Mockery::mock(Messaging::class);
         $messagingMock->shouldReceive('sendMulticast')
             ->once()
-            ->withArgs(function (CloudMessage $message, array $tokens) use (&$capturedTokens, &$capturedTime) {
+            ->withArgs(function (CloudMessage $message, array $tokens) use (&$capturedTokens, &$capturedPayload) {
                 $capturedTokens = $tokens;
-                $serialized = $message->jsonSerialize();
-                $capturedTime = $serialized['data']['incident_time'] ?? null;
+                $capturedPayload = $message->jsonSerialize();
 
-                return !isset($serialized['topic']);
+                return ! isset($capturedPayload['topic']);
             })
             ->andReturn(MulticastSendReport::withItems([
                 SendReport::success(
@@ -176,8 +175,18 @@ class DeviceTokenAndAlarmTest extends TestCase
         // Wyłącznie tokeny gotowego, aktywnego strażaka
         $this->assertEqualsCanonicalizing(['token-ready-valid', 'token-ready-stale'], $capturedTokens);
 
-        // Czas w powiadomieniu skonwertowany do strefy Europe/Warsaw (UTC+2 w czerwcu)
-        $this->assertSame('15.06.2026 12:00', $capturedTime);
+        // Wiadomość FCM jest czystym data-only (bez bloku notification i android.notification) z wysokim priorytetem
+        $this->assertArrayNotHasKey('notification', $capturedPayload);
+        $this->assertSame('high', $capturedPayload['android']['priority'] ?? null);
+        $this->assertArrayNotHasKey('notification', $capturedPayload['android'] ?? []);
+
+        // Pola data zgodne z aplikacją mobilną + czas w strefie Europe/Warsaw (UTC+2 w czerwcu)
+        $this->assertSame('alarm', $capturedPayload['data']['type'] ?? null);
+        $this->assertSame('15.06.2026 12:00', $capturedPayload['data']['incident_time'] ?? null);
+        $this->assertSame((string) $firehouse->latitude, $capturedPayload['data']['stationLat'] ?? null);
+        $this->assertSame((string) $firehouse->longitude, $capturedPayload['data']['stationLng'] ?? null);
+        $this->assertNotEmpty($capturedPayload['data']['title'] ?? null);
+        $this->assertNotEmpty($capturedPayload['data']['body'] ?? null);
 
         // Wygasły token został automatycznie usunięty, poprawny został
         $this->assertDatabaseMissing('fcm_tokens', ['token' => 'token-ready-stale']);
@@ -189,5 +198,98 @@ class DeviceTokenAndAlarmTest extends TestCase
         $this->assertSame('projects/osp/messages/msg-1', $incident->fcm_message_id);
         $this->assertSame(1, $incident->fcm_sent_count);
         $this->assertNotNull($incident->fcm_dispatched_at);
+    }
+
+    public function test_vehicle_departed_notifies_only_en_route_and_pending_firefighters_and_stops_gps_tracking(): void
+    {
+        $firehouse = Firehouse::factory()->create(['latitude' => 54.52200, 'longitude' => 18.52500]);
+        $firefighterRole = Role::where('name', 'firefighter')->firstOrFail();
+        $chiefRole = Role::where('name', 'chief')->firstOrFail();
+
+        $chiefAccount = Account::factory()->create();
+        $chief = User::factory()->create(['account_id' => $chiefAccount->id, 'firehouse_id' => $firehouse->id]);
+        $chief->roles()->attach($chiefRole->id);
+
+        // 1. Jadący do remizy (accepted) -> MA dostać push "wóz wyjechał" i zatrzymanie GPS
+        $enRouteAccount = Account::factory()->create();
+        $enRouteUser = User::factory()->create(['account_id' => $enRouteAccount->id, 'firehouse_id' => $firehouse->id]);
+        $enRouteUser->roles()->attach($firefighterRole->id);
+        FcmToken::factory()->create(['user_id' => $enRouteUser->id, 'token' => 'token-en-route']);
+
+        // 2. Bez odpowiedzi (pending) -> MA dostać push "wóz wyjechał"
+        $pendingUser = User::factory()->create(['firehouse_id' => $firehouse->id]);
+        $pendingUser->roles()->attach($firefighterRole->id);
+        FcmToken::factory()->create(['user_id' => $pendingUser->id, 'token' => 'token-pending']);
+
+        // 3. Już w wozie (on_scene) -> NIE dostaje pusha
+        $onSceneUser = User::factory()->create(['firehouse_id' => $firehouse->id]);
+        $onSceneUser->roles()->attach($firefighterRole->id);
+        FcmToken::factory()->create(['user_id' => $onSceneUser->id, 'token' => 'token-on-scene']);
+
+        // 4. Odrzucił (rejected) -> NIE dostaje pusha
+        $rejectedUser = User::factory()->create(['firehouse_id' => $firehouse->id]);
+        $rejectedUser->roles()->attach($firefighterRole->id);
+        FcmToken::factory()->create(['user_id' => $rejectedUser->id, 'token' => 'token-rejected']);
+
+        $incident = Incident::factory()->create(['status' => 'ACTIVE', 'address' => 'ul. Morska 165, Gdynia']);
+        $incident->users()->attach([
+            $enRouteUser->id => ['attendance_status' => 'accepted', 'confirmed_latitude' => 54.515, 'confirmed_longitude' => 18.515, 'confirmed_at' => now()],
+            $pendingUser->id => ['attendance_status' => 'pending'],
+            $onSceneUser->id => ['attendance_status' => 'on_scene', 'confirmed_latitude' => 54.522, 'confirmed_longitude' => 18.525, 'confirmed_at' => now()],
+            $rejectedUser->id => ['attendance_status' => 'rejected', 'confirmed_at' => now()],
+        ]);
+
+        // Zwykły strażak nie może wysłać komunikatu o wyjeździe wozu
+        $this->actingAs($enRouteAccount, 'sanctum')
+            ->postJson("/api/incidents/{$incident->id}/departed")
+            ->assertStatus(403);
+
+        $capturedTokens = [];
+        $capturedPayload = [];
+
+        $messagingMock = Mockery::mock(Messaging::class);
+        $messagingMock->shouldReceive('sendMulticast')
+            ->once()
+            ->withArgs(function (CloudMessage $message, array $tokens) use (&$capturedTokens, &$capturedPayload) {
+                $capturedTokens = $tokens;
+                $capturedPayload = $message->jsonSerialize();
+
+                return true;
+            })
+            ->andReturn(MulticastSendReport::withItems([
+                SendReport::success(MessageTarget::with(MessageTarget::TOKEN, 'token-en-route'), ['name' => 'projects/osp/messages/dep-1']),
+                SendReport::success(MessageTarget::with(MessageTarget::TOKEN, 'token-pending'), ['name' => 'projects/osp/messages/dep-2']),
+            ]));
+
+        $this->app->instance(Messaging::class, $messagingMock);
+
+        $this->actingAs($chiefAccount, 'sanctum')
+            ->postJson("/api/incidents/{$incident->id}/departed", [
+                'note' => 'Wyjechał GBA 339[G]41, pełna obsada.',
+            ])
+            ->assertOk()
+            ->assertJsonPath('notified_users_count', 2)
+            ->assertJsonPath('data.id', $incident->id);
+
+        $this->assertEqualsCanonicalizing(['token-en-route', 'token-pending'], $capturedTokens);
+        $this->assertArrayNotHasKey('notification', $capturedPayload);
+        $this->assertSame('high', $capturedPayload['android']['priority'] ?? null);
+        $this->assertSame('vehicle_departed', $capturedPayload['data']['type'] ?? null);
+        $this->assertSame((string) $incident->id, $capturedPayload['data']['incident_id'] ?? null);
+        $this->assertStringContainsString('GBA 339[G]41', $capturedPayload['data']['body'] ?? '');
+
+        // Ponowne wywołanie zwraca 409 Conflict
+        $this->actingAs($chiefAccount, 'sanctum')
+            ->postJson("/api/incidents/{$incident->id}/departed")
+            ->assertStatus(409);
+
+        // Spóźniony strażak dostaje sygnał zatrzymania trackingu GPS przy kolejnym pingu
+        $this->actingAs($enRouteAccount, 'sanctum')
+            ->postJson("/api/incidents/{$incident->id}/track", [
+                'latitude' => 54.51800,
+                'longitude' => 18.52000,
+            ])
+            ->assertOk()
+            ->assertJsonPath('should_stop_tracking', true);
     }
 }

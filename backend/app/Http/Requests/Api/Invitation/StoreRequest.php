@@ -25,7 +25,7 @@ class StoreRequest extends FormRequest
     public function rules(): array
     {
         $inviter = $this->user()?->user;
-        $isAdmin = $inviter && $inviter->roles()->where('name', 'admin')->exists();
+        $isAdmin = $inviter?->hasRole('admin') ?? false;
 
         // Rola 'system' nigdy nie może zostać nadana przez zaproszenie.
         // Rolę 'admin' może nadać wyłącznie inny administrator.
