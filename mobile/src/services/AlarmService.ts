@@ -8,6 +8,7 @@ import { subHours, subDays } from 'date-fns';
 import type {
   ActiveIncident,
   AlarmData,
+  AlarmHistoryItem,
   AlarmHistoryResponse,
   LoginResponse,
   MeResponse,
@@ -27,6 +28,11 @@ const ALARM_SOUND = 'syrena.wav';
 export const ALARM_CATEGORY_ID = 'ospalarm';
 export const ACTION_GOING = 'going';
 export const ACTION_NOT_GOING = 'notgoing';
+// Komunikaty informacyjne nie moga isc kanalem alarmowym, bo graja
+// syrena na strumieniu alarmowym i budza telefon jak wezwanie.
+export const INFO_CHANNEL_ID = 'osp-info-v1';
+export const MESSAGE_TYPE_ALARM = 'alarm';
+export const MESSAGE_TYPE_VEHICLE_DEPARTED = 'vehicle_departed';
 // Backend nie wysyla juz alarmow na temat FCM, tylko multicastem na
 // tokeny urzadzen pobrane z bazy. Telefon, ktory nie zarejestruje
 // swojego tokenu, nie dostanie nic.
@@ -95,6 +101,13 @@ export const setupNotificationChannels = async (): Promise<void> => {
     },
   });
 
+  await Notifications.setNotificationChannelAsync(INFO_CHANNEL_ID, {
+    name: 'Komunikaty OSP',
+    importance: Notifications.AndroidImportance.DEFAULT,
+    enableVibrate: true,
+    lockscreenVisibility: Notifications.AndroidNotificationVisibility.PUBLIC,
+  });
+
   await Notifications.setNotificationCategoryAsync(ALARM_CATEGORY_ID, [
     {
       identifier: ACTION_GOING,
@@ -117,9 +130,40 @@ const toNumberOrNull = (value: unknown): number | null => {
 const toStringOr = (value: unknown, fallback: string): string =>
   typeof value === 'string' && value ? value : fallback;
 
+// Backend wysyla kilka rodzajow wiadomosci jednym kanalem FCM i rozroznia
+// je polem type. Starsze zgloszenia tego pola nie mialy, wiec brak
+// wartosci traktujemy jako alarm.
+export const parseMessageType = (
+  payload: Record<string, unknown> | null | undefined,
+): string => toStringOr(payload?.type, MESSAGE_TYPE_ALARM);
+
+export interface VehicleDepartedData {
+  incidentId: string;
+  title: string;
+  body: string;
+}
+
+export const parseVehicleDeparted = (
+  payload: Record<string, unknown> | null | undefined,
+): VehicleDepartedData | null => {
+  const incidentId = payload?.incident_id;
+  if (typeof incidentId !== 'string' || !incidentId) return null;
+
+  return {
+    incidentId,
+    title: toStringOr(payload?.title, 'WÓZ WYJECHAŁ Z REMIZY'),
+    body: toStringOr(
+      payload?.body,
+      'Zastęp wyjechał do zdarzenia. Możesz przerwać dojazd do remizy.',
+    ),
+  };
+};
+
 export const parseAlarmData = (
   payload: Record<string, unknown> | null | undefined,
 ): AlarmData | null => {
+  if (parseMessageType(payload) !== MESSAGE_TYPE_ALARM) return null;
+
   // backend (FcmService) wysyla incident_id, category_name itd. a nie alarmId
   const alarmId = payload?.alarmId ?? payload?.incident_id;
   if (typeof alarmId !== 'string' || !alarmId) return null;
@@ -193,6 +237,35 @@ export const showAlarmNotification = async (
   });
 };
 
+export const showVehicleDepartedNotification = async (
+  info: VehicleDepartedData,
+): Promise<void> => {
+  await Notifications.scheduleNotificationAsync({
+    identifier: `departed-${info.incidentId}`,
+    content: {
+      title: info.title,
+      body: info.body,
+      priority: 'default',
+    },
+    trigger: { channelId: INFO_CHANNEL_ID },
+  });
+};
+
+// Zastep wyjechal, wiec dojazd do remizy stracil sens. Serwer wysyla ten
+// komunikat wlasnie po to, zebysmy przestali nadawac pozycje.
+export const handleVehicleDeparted = async (
+  payload: Record<string, unknown> | null | undefined,
+): Promise<boolean> => {
+  const info = parseVehicleDeparted(payload);
+  if (!info) return false;
+
+  await stopTracking().catch(() => {});
+  cancelAlarmNotification(info.incidentId);
+  await showVehicleDepartedNotification(info);
+
+  return true;
+};
+
 export const cancelAlarmNotification = (alarmId: string) => {
   Notifications.dismissNotificationAsync(alarmId).catch(() => {});
 };
@@ -204,10 +277,16 @@ export const registerBackgroundHandler = () => {
 
   try {
     messagingFn().setBackgroundMessageHandler(async (remoteMessage) => {
+      await setupNotificationChannels();
+
+      if (parseMessageType(remoteMessage.data) === MESSAGE_TYPE_VEHICLE_DEPARTED) {
+        await handleVehicleDeparted(remoteMessage.data);
+        return;
+      }
+
       const alarm = parseAlarmData(remoteMessage.data);
       if (!alarm) return;
 
-      await setupNotificationChannels();
       await showAlarmNotification(alarm);
     });
     backgroundHandlerRegistered = true;
@@ -264,6 +343,11 @@ export const initFCM = async (
   });
 
   const unsubscribeMessage = messagingFn().onMessage(async (remoteMessage) => {
+    if (parseMessageType(remoteMessage.data) === MESSAGE_TYPE_VEHICLE_DEPARTED) {
+      await handleVehicleDeparted(remoteMessage.data);
+      return;
+    }
+
     const alarm = parseAlarmData(remoteMessage.data);
     if (alarm) onAlarmReceived(alarm);
   });
@@ -334,8 +418,47 @@ export const fetchActiveIncidents = async (): Promise<ActiveIncident[]> => {
   return data?.data ?? [];
 };
 
+interface IncidentHistoryRow {
+  id: number;
+  category_name?: string | null;
+  sub_category?: string | null;
+  address?: string | null;
+  incident_time?: string | null;
+  my_attendance_status?: string | null;
+}
+
+// Serwer rozroznia cztery stany uczestnictwa, ekran historii trzy. Strazak
+// obecny na miejscu to nadal strazak, ktory pojechal.
+const HISTORY_STATUS: Record<string, AlarmHistoryItem['myStatus']> = {
+  accepted: 'going',
+  on_scene: 'going',
+  rejected: 'not_going',
+  pending: 'no_answer',
+};
+
+const toHistoryItem = (row: IncidentHistoryRow): AlarmHistoryItem => {
+  const category = toStringOr(row.category_name, 'ZDARZENIE');
+  const sub = toStringOr(row.sub_category, '');
+
+  return {
+    alarmId: String(row.id),
+    incidentType: (sub ? `${category} - ${sub}` : category).toUpperCase(),
+    address: toStringOr(row.address, ''),
+    myStatus: HISTORY_STATUS[row.my_attendance_status ?? 'pending'] ?? 'no_answer',
+    createdAt: toStringOr(row.incident_time, ''),
+  };
+};
+
 export const fetchAlarmHistory = async (page = 1): Promise<AlarmHistoryResponse> => {
-  void page;
+  if (!IS_MOCK_API) {
+    const { data } = await api.get<{ data: IncidentHistoryRow[] }>(
+      '/incidents/history',
+      { params: { page, per_page: 20 } },
+    );
+
+    return { alarms: (data?.data ?? []).map(toHistoryItem) };
+  }
+
   await new Promise((resolve) => setTimeout(resolve, 300));
   const now = new Date();
   return {
