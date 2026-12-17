@@ -86,7 +86,7 @@ export const useAlarm = (
       setError(null);
 
       try {
-        await sendAlarmResponse(alarmData.alarmId, decision);
+        const result = await sendAlarmResponse(alarmData.alarmId, decision);
 
         // Alarm obsłużony - powiadomienie z belki jest już niepotrzebne
         cancelAlarmNotification(alarmData.alarmId);
@@ -96,9 +96,10 @@ export const useAlarm = (
         const newStatus =
           decision === "going" ? ALARM_STATUS.GOING : ALARM_STATUS.NOT_GOING;
 
-        // Od potwierdzenia wyjazdu telefon nadaje pozycje do remizy,
-        // a odmowa konczy ewentualne wczesniejsze sledzenie.
-        if (newStatus === ALARM_STATUS.GOING) {
+        // Od potwierdzenia wyjazdu telefon nadaje pozycje do remizy.
+        // Serwer moze od razu stwierdzic, ze nie ma czego sledzic, na
+        // przyklad gdy strażak jest już na miejscu.
+        if (newStatus === ALARM_STATUS.GOING && !result.shouldStopTracking) {
           startTracking(alarmData.alarmId).catch(() => {});
         } else {
           stopTracking().catch(() => {});

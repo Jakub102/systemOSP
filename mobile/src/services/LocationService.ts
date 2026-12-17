@@ -59,7 +59,7 @@ const sendPosition = async (
 
   try {
     const { data } = await api.post<TrackResponse>(
-      `/incidents/${incidentId}/track`,
+      `/incidents/${incidentId}/location`,
       { latitude, longitude },
     );
 
