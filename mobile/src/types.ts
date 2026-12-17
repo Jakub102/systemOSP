@@ -21,6 +21,18 @@ export interface AlarmHistoryResponse {
   alarms: AlarmHistoryItem[];
 }
 
+export interface ActiveIncident {
+  id: number;
+  external_id?: string | null;
+  main_category?: string | null;
+  sub_category?: string | null;
+  description?: string | null;
+  address?: string | null;
+  incident_time?: string | null;
+  status?: string | null;
+  my_attendance_status?: string | null;
+}
+
 export type RootStackParamList = {
   Login: undefined;
   Home: undefined;
@@ -30,6 +42,7 @@ export type RootStackParamList = {
     status: string;
   };
   History: undefined;
+  ActiveAlarms: undefined;
 };
 
 export interface Firehouse {
@@ -48,6 +61,7 @@ export interface UserProfile {
   first_name: string;
   last_name: string;
   phone_number?: string | null;
+  readiness_status?: string | null;
   firehouse?: Firehouse | null;
   roles: string[];
   full_name: string;
