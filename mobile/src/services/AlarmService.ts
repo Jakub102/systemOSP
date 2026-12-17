@@ -4,6 +4,7 @@ import type { FirebaseMessagingTypes } from '@react-native-firebase/messaging';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { api, IS_MOCK_API } from './api';
 import { stopTracking } from './LocationService';
+import { startAlarmSound, stopAlarmSound } from '../../modules/alarm-sound';
 import { subHours, subDays } from 'date-fns';
 import type {
   ActiveIncident,
@@ -21,8 +22,8 @@ type MessagingFn = () => FirebaseMessagingTypes.Module;
 
 // Ustawienia kanalu sa w Androidzie niezmienne po jego utworzeniu, wiec kazda
 // zmiana dzwieku albo kategorii audio wymaga NOWEGO id. Stare kasujemy nizej.
-export const ALARM_CHANNEL_ID = 'osp-alarm-v4';
-const LEGACY_CHANNEL_IDS = ['osp-alarm', 'osp-alarm-v2', 'osp-alarm-v3'];
+export const ALARM_CHANNEL_ID = 'osp-alarm-v5';
+const LEGACY_CHANNEL_IDS = ['osp-alarm', 'osp-alarm-v2', 'osp-alarm-v3', 'osp-alarm-v4'];
 const ALARM_SOUND = 'syrena.wav';
 // Identyfikator kategorii nie moze zawierac znakow ':' ani '-'.
 export const ALARM_CATEGORY_ID = 'ospalarm';
@@ -154,7 +155,7 @@ export const parseVehicleDeparted = (
     title: toStringOr(payload?.title, 'WÓZ WYJECHAŁ Z REMIZY'),
     body: toStringOr(
       payload?.body,
-      'Zastęp wyjechał do zdarzenia. Możesz przerwać dojazd do remizy.',
+      'Zastęp wyjechał do zdarzenia.',
     ),
   };
 };
@@ -267,6 +268,7 @@ export const handleVehicleDeparted = async (
 };
 
 export const cancelAlarmNotification = (alarmId: string) => {
+  stopAlarmSound();
   Notifications.dismissNotificationAsync(alarmId).catch(() => {});
 };
 
@@ -277,21 +279,25 @@ export const registerBackgroundHandler = () => {
 
   try {
     messagingFn().setBackgroundMessageHandler(async (remoteMessage) => {
-      await setupNotificationChannels();
+      try {
+        await setupNotificationChannels();
 
-      if (parseMessageType(remoteMessage.data) === MESSAGE_TYPE_VEHICLE_DEPARTED) {
-        await handleVehicleDeparted(remoteMessage.data);
-        return;
+        if (parseMessageType(remoteMessage.data) === MESSAGE_TYPE_VEHICLE_DEPARTED) {
+          await handleVehicleDeparted(remoteMessage.data);
+          return;
+        }
+
+        const alarm = parseAlarmData(remoteMessage.data);
+        if (!alarm) return;
+
+        await showAlarmNotification(alarm);
+        startAlarmSound();
+      } catch (e) {
+        console.warn('Obsługa powiadomienia w tle nieudana:', e);
       }
-
-      const alarm = parseAlarmData(remoteMessage.data);
-      if (!alarm) return;
-
-      await showAlarmNotification(alarm);
     });
     backgroundHandlerRegistered = true;
   } catch (e) {
-   
     console.warn('Nie udało się zarejestrować handlera tła:', e);
   }
 };

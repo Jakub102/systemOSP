@@ -166,8 +166,7 @@ export const startTracking = async (
       showsBackgroundLocationIndicator: true,
       foregroundService: {
         notificationTitle: 'Wyjazd do remizy',
-        notificationBody:
-          'Aplikacja przekazuje Twoją pozycję do czasu dotarcia.',
+        notificationBody: 'Udostępnianie lokalizacji',
         notificationColor: '#E63A2E',
         killServiceOnDestroy: false,
       },
