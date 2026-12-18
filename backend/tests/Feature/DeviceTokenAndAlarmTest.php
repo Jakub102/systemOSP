@@ -292,4 +292,50 @@ class DeviceTokenAndAlarmTest extends TestCase
             ->assertOk()
             ->assertJsonPath('should_stop_tracking', true);
     }
+
+    public function test_admin_chief_and_president_can_trigger_alarm_while_unauthorized_roles_cannot(): void
+    {
+        $firehouse = Firehouse::factory()->create();
+
+        $messagingMock = Mockery::mock(Messaging::class);
+        $messagingMock->shouldNotReceive('sendMulticast');
+        $this->app->instance(Messaging::class, $messagingMock);
+
+        $payload = [
+            'main_category' => 'F',
+            'sub_category' => 'Alarm testowy',
+            'description' => 'Ćwiczebne wywołanie alarmu z panelu',
+            'incident_time' => '2026-06-15T10:00:00Z',
+            'address' => 'ul. Morska 100, Gdynia',
+            'latitude' => 54.522,
+            'longitude' => 18.525,
+        ];
+
+        foreach (['admin', 'chief', 'president'] as $roleName) {
+            $account = Account::factory()->create();
+            $user = User::factory()->create([
+                'account_id' => $account->id,
+                'firehouse_id' => $firehouse->id,
+            ]);
+            $user->roles()->attach(Role::where('name', $roleName)->firstOrFail()->id);
+
+            $this->actingAs($account, 'sanctum')
+                ->postJson('/api/incident/new', $payload)
+                ->assertCreated()
+                ->assertJsonPath('data.status', 'ACTIVE');
+        }
+
+        foreach (['firefighter', 'treasurer'] as $roleName) {
+            $account = Account::factory()->create();
+            $user = User::factory()->create([
+                'account_id' => $account->id,
+                'firehouse_id' => $firehouse->id,
+            ]);
+            $user->roles()->attach(Role::where('name', $roleName)->firstOrFail()->id);
+
+            $this->actingAs($account, 'sanctum')
+                ->postJson('/api/incident/new', $payload)
+                ->assertStatus(403);
+        }
+    }
 }

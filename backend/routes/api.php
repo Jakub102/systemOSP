@@ -172,12 +172,12 @@ Route::middleware([
 });
 
 // -----------------------------------------------------------------------------
-// 5. Urządzenie systemowe w remizie (wywoływanie alarmów) i podgląd mapy dojazdu
+// 5. Wywoływanie alarmów (system, administrator, naczelnik, prezes) i podgląd mapy dojazdu
 // -----------------------------------------------------------------------------
 Route::middleware([
     'auth:sanctum',
     'active',
-    'role:system',
+    'role:system,admin,chief,president',
 ])->group(function () {
     // Utworzenie nowego alarmu (status ACTIVE), przypisanie gotowych strażaków i kolejkowana wysyłka FCM sendMulticast (limit 5/min)
     Route::post('/incident/new', AlarmController::class)->middleware('throttle:5,1');

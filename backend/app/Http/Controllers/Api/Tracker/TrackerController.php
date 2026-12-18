@@ -16,6 +16,7 @@ use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
+use Illuminate\Support\Facades\DB;
 
 class TrackerController
 {
@@ -165,15 +166,48 @@ class TrackerController
             }
         }
 
-        IncidentUser::updateOrCreate(
-            ['incident_id' => $incident->id, 'user_id' => $user->id],
-            [
-                'attendance_status' => $attendanceStatus->value,
-                'confirmed_latitude' => $userLat,
-                'confirmed_longitude' => $userLng,
-                'confirmed_at' => $confirmedAt,
-            ]
-        );
+        // Transakcja z blokadą na wierszu użytkownika wyklucza równoległe potwierdzenie udziału
+        // w dwóch różnych aktywnych zdarzeniach jednocześnie.
+        $conflictingIncident = DB::transaction(function () use ($user, $incident, $attendanceStatus, $userLat, $userLng, $confirmedAt): ?Incident {
+            User::query()->whereKey($user->id)->lockForUpdate()->first();
+
+            $activeConflict = Incident::query()
+                ->where('status', IncidentStatus::ACTIVE->value)
+                ->where('id', '!=', $incident->id)
+                ->whereHas('users', function ($query) use ($user): void {
+                    $query->where('users.id', $user->id)
+                        ->whereIn('incident_user.attendance_status', [
+                            AttendanceStatus::ACCEPTED->value,
+                            AttendanceStatus::ON_SCENE->value,
+                        ]);
+                })
+                ->first(['id', 'external_id']);
+
+            if ($activeConflict !== null) {
+                return $activeConflict;
+            }
+
+            IncidentUser::updateOrCreate(
+                ['incident_id' => $incident->id, 'user_id' => $user->id],
+                [
+                    'attendance_status' => $attendanceStatus->value,
+                    'confirmed_latitude' => $userLat,
+                    'confirmed_longitude' => $userLng,
+                    'confirmed_at' => $confirmedAt,
+                ]
+            );
+
+            return null;
+        });
+
+        if ($conflictingIncident !== null) {
+            return response()->json([
+                'message' => 'Bierzesz już udział w innym aktywnym zdarzeniu. Nie możesz potwierdzić udziału w kolejnym zdarzeniu do czasu zakończenia obecnej akcji.',
+                'active_incident_id' => $conflictingIncident->id,
+                'active_incident_external_id' => $conflictingIncident->external_id,
+                'should_stop_tracking' => true,
+            ], 409);
+        }
 
         return response()->json(
             $this->formatTrackingResponse($attendanceStatus->value, $userLat, $userLng, $hasArrived),

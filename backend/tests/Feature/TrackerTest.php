@@ -299,4 +299,86 @@ class TrackerTest extends TestCase
             ->assertJsonCount(1, 'data')
             ->assertJsonPath('data.0.id', $olderEnded->id);
     }
+
+    public function test_firefighter_participating_in_active_incident_cannot_accept_another_active_incident(): void
+    {
+        $firehouse = Firehouse::factory()->create(['latitude' => 54.52200, 'longitude' => 18.52500]);
+        $account = Account::factory()->create();
+        $firefighter = User::factory()->create([
+            'account_id' => $account->id,
+            'firehouse_id' => $firehouse->id,
+        ]);
+        $firefighter->roles()->attach(Role::where('name', 'firefighter')->firstOrFail()->id);
+
+        $incidentA = Incident::factory()->create(['status' => 'ACTIVE']);
+        $incidentB = Incident::factory()->create(['status' => 'ACTIVE']);
+
+        // Strażak ma status pending w obu zdarzeniach (dostał oba alarmy)
+        $incidentA->users()->attach($firefighter->id, ['attendance_status' => 'pending']);
+        $incidentB->users()->attach($firefighter->id, ['attendance_status' => 'pending']);
+
+        // 1. Potwierdza udział w zdarzeniu A -> OK
+        $this->actingAs($account, 'sanctum')
+            ->postJson("/api/incidents/{$incidentA->id}/respond", [
+                'attendance_status' => 'accepted',
+                'latitude' => 54.51000,
+                'longitude' => 18.51000,
+            ])
+            ->assertOk()
+            ->assertJsonPath('attendance_status', 'accepted');
+
+        // 2. Próbuje potwierdzić udział w zdarzeniu B (accepted oraz on_scene) -> 409 Conflict
+        $this->actingAs($account, 'sanctum')
+            ->postJson("/api/incidents/{$incidentB->id}/respond", [
+                'attendance_status' => 'accepted',
+                'latitude' => 54.51000,
+                'longitude' => 18.51000,
+            ])
+            ->assertStatus(409)
+            ->assertJsonPath('active_incident_id', $incidentA->id)
+            ->assertJsonPath('active_incident_external_id', $incidentA->external_id)
+            ->assertJsonPath('should_stop_tracking', true);
+
+        $this->actingAs($account, 'sanctum')
+            ->postJson("/api/incidents/{$incidentB->id}/respond", [
+                'attendance_status' => 'on_scene',
+            ])
+            ->assertStatus(409)
+            ->assertJsonPath('active_incident_id', $incidentA->id);
+
+        // Status w zdarzeniu B nadal pozostał pending
+        $this->assertDatabaseHas('incident_user', [
+            'incident_id' => $incidentB->id,
+            'user_id' => $firefighter->id,
+            'attendance_status' => 'pending',
+        ]);
+
+        // 3. Może nadal zaktualizować swój status w tym samym zdarzeniu A (accepted -> on_scene)
+        $this->actingAs($account, 'sanctum')
+            ->postJson("/api/incidents/{$incidentA->id}/respond", [
+                'attendance_status' => 'on_scene',
+            ])
+            ->assertOk()
+            ->assertJsonPath('attendance_status', 'on_scene');
+
+        // 4. Może odrzucić (rejected) zdarzenie B mimo aktywnego udziału w A
+        $this->actingAs($account, 'sanctum')
+            ->postJson("/api/incidents/{$incidentB->id}/respond", [
+                'attendance_status' => 'rejected',
+            ])
+            ->assertOk()
+            ->assertJsonPath('attendance_status', 'rejected');
+
+        // 5. Po zakończeniu zdarzenia A (status END) może już potwierdzić udział w B
+        $incidentA->update(['status' => 'END', 'ended_at' => now()]);
+
+        $this->actingAs($account, 'sanctum')
+            ->postJson("/api/incidents/{$incidentB->id}/respond", [
+                'attendance_status' => 'accepted',
+                'latitude' => 54.51000,
+                'longitude' => 18.51000,
+            ])
+            ->assertOk()
+            ->assertJsonPath('attendance_status', 'accepted');
+    }
 }
