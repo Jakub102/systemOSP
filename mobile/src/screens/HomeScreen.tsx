@@ -10,6 +10,8 @@ import {
   Image,
   AppState,
   Linking,
+  Platform,
+  ScrollView,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import AsyncStorage from "@react-native-async-storage/async-storage";
@@ -17,8 +19,10 @@ import { Palette } from "../constants/theme";
 import { useTheme } from "../hooks/useTheme";
 import {
   fetchMe,
+  hasNotificationPermission,
   logout,
-  showAlarmNotification,
+  requestPushPermission,
+  updateReadiness,
 } from "../services/AlarmService";
 import {
   getTrackingPermission,
@@ -44,6 +48,64 @@ const TEST_ALARM: AlarmData = {
   responseDeadlineMinutes: 3,
 };
 
+
+// Ekrany systemowe, ktorych Android nie pozwala sprawdzic z poziomu
+// aplikacji. Mozemy tylko tam zaprowadzic.
+const DND_SETTINGS = "android.settings.NOTIFICATION_POLICY_ACCESS_SETTINGS";
+const BATTERY_SETTINGS = "android.settings.IGNORE_BATTERY_OPTIMIZATION_SETTINGS";
+
+const openAndroidSettings = (action: string) => {
+  if (Platform.OS !== "android") return;
+
+  Linking.sendIntent(action).catch(() => {
+    Linking.openSettings().catch(() => {});
+  });
+};
+
+function SettingRow({
+  label,
+  state,
+  onPress,
+  styles,
+  last,
+}: {
+  label: string;
+  // true: nadane, false: brak, null: sprawdzam, undefined: nie da sie sprawdzic
+  state?: boolean | null;
+  onPress: () => void;
+  styles: Styles;
+  last?: boolean;
+}) {
+  const value =
+    state === true
+      ? "OK"
+      : state === false
+        ? "BRAK"
+        : state === null
+          ? "..."
+          : "USTAW";
+
+  return (
+    <TouchableOpacity
+      style={[styles.settingRow, last && styles.settingRowLast]}
+      onPress={onPress}
+      activeOpacity={0.85}
+    >
+      <View style={styles.settingTextWrap}>
+        <Text style={styles.settingLabel}>{label}</Text>
+      </View>
+      <Text
+        style={[
+          styles.settingValue,
+          state === true && styles.settingValueOk,
+          state === false && styles.settingValueBad,
+        ]}
+      >
+        {value}
+      </Text>
+    </TouchableOpacity>
+  );
+}
 
 function Toggle({
   value,
@@ -84,6 +146,9 @@ export default function HomeScreen({ navigation }: Props) {
   const [available, setAvailable] = useState(true);
   const [locationPermission, setLocationPermission] =
     useState<TrackingPermission | null>(null);
+  const [notificationsGranted, setNotificationsGranted] = useState<
+    boolean | null
+  >(null);
 
   useEffect(() => {
     AsyncStorage.getItem("userName")
@@ -100,29 +165,48 @@ export default function HomeScreen({ navigation }: Props) {
     fetchMe()
       .then((user) => {
         if (user?.full_name) setUserName(user.full_name.toUpperCase());
+        if (user?.readiness_status) {
+          setAvailable(user.readiness_status === "active");
+        }
       })
       .catch(() => {});
   }, []);
 
   // Zgody pytamy tutaj, a nie dopiero przy alarmie. Strażak nie powinien
   // szukać ustawień systemowych w chwili, gdy wyje syrena.
-  const refreshLocationPermission = useCallback(() => {
+  const refreshPermissions = useCallback(() => {
     getTrackingPermission()
       .then(setLocationPermission)
+      .catch(() => {});
+
+    hasNotificationPermission()
+      .then(setNotificationsGranted)
       .catch(() => {});
   }, []);
 
   useEffect(() => {
-    refreshLocationPermission();
+    refreshPermissions();
 
     // Powrót z ustawień systemowych nie zmienia ekranu, więc stan zgody
     // sprawdzamy ponownie przy każdym ożywieniu aplikacji.
     const subscription = AppState.addEventListener("change", (state) => {
-      if (state === "active") refreshLocationPermission();
+      if (state === "active") refreshPermissions();
     });
 
     return () => subscription.remove();
-  }, [refreshLocationPermission]);
+  }, [refreshPermissions]);
+
+  const handleNotificationPermission = useCallback(async () => {
+    let granted = false;
+    try {
+      granted = await requestPushPermission();
+    } catch {
+      granted = false;
+    }
+
+    setNotificationsGranted(granted);
+    if (!granted) Linking.openSettings().catch(() => {});
+  }, []);
 
   const handleLocationPermission = useCallback(async () => {
     let result: TrackingPermission = "denied";
@@ -137,7 +221,7 @@ export default function HomeScreen({ navigation }: Props) {
 
     Alert.alert(
       "Zgoda na lokalizację",
-      'Aby remiza widziała, że jesteś w drodze, ustaw dostęp do lokalizacji na "Zezwalaj zawsze".',
+      'Ustaw dostęp do lokalizacji na "Zezwalaj zawsze".',
       [
         { text: "Anuluj", style: "cancel" },
         {
@@ -151,8 +235,22 @@ export default function HomeScreen({ navigation }: Props) {
   }, []);
 
   const handleAvailableChange = (value: boolean) => {
+    const previous = available;
+
     setAvailable(value);
     AsyncStorage.setItem("available", String(value)).catch(() => {});
+
+    // Serwer wysyła alarm wyłącznie do strażaków w gotowości, więc
+    // przełącznik, który skłamie, jest groźniejszy niż błąd na ekranie.
+    updateReadiness(value).catch(() => {
+      setAvailable(previous);
+      AsyncStorage.setItem("available", String(previous)).catch(() => {});
+
+      Alert.alert(
+        "Nie udało się zmienić statusu",
+        "Sprawdź połączenie i spróbuj jeszcze raz.",
+      );
+    });
   };
 
   const handleLogout = useCallback(() => {
@@ -173,19 +271,6 @@ export default function HomeScreen({ navigation }: Props) {
     navigation.navigate("AlarmScreen", { alarmData: TEST_ALARM });
   };
 
-  // Jedyny sposob, zeby sprawdzic kanal alarmowy bez dzialajacego serwera.
-  // Powiadomienie pojawia sie z opoznieniem, zeby zdazyc zablokowac ekran.
-  const testAlarmNotification = () => {
-    showAlarmNotification(TEST_ALARM, 10).catch((e) =>
-      console.warn("Nie udalo sie zaplanowac powiadomienia testowego:", e),
-    );
-
-    Alert.alert(
-      "Powiadomienie testowe",
-      "Zablokuj ekran. Alarm pojawi się za 10 sekund.",
-    );
-  };
-
   return (
     <View style={styles.root}>
       <StatusBar barStyle="light-content" backgroundColor={c.bg} />
@@ -198,7 +283,7 @@ export default function HomeScreen({ navigation }: Props) {
           </TouchableOpacity>
         </View>
 
-        <View style={styles.body}>
+        <ScrollView contentContainerStyle={styles.body}>
           <View style={styles.card}>
             <View style={styles.statusRow}>
               <View style={styles.statusTextWrap}>
@@ -221,21 +306,46 @@ export default function HomeScreen({ navigation }: Props) {
             </View>
           </View>
 
-          {locationPermission !== null && locationPermission !== "granted" && (
-            <TouchableOpacity
-              style={styles.warnCard}
+          <View style={styles.card}>
+            <Text style={styles.cardLabel}>USTAWIENIA ALARMOWANIA</Text>
+
+            <SettingRow
+              label="POWIADOMIENIA"
+              state={notificationsGranted}
+              onPress={handleNotificationPermission}
+              styles={styles}
+            />
+            <SettingRow
+              label="LOKALIZACJA W TLE"
+              state={
+                locationPermission === null
+                  ? null
+                  : locationPermission === "granted"
+              }
               onPress={handleLocationPermission}
-              activeOpacity={0.85}
-            >
-              <Text style={styles.warnTitle}>
-                BRAK ZGODY NA LOKALIZACJĘ W TLE
-              </Text>
-              <Text style={styles.warnText}>
-                Bez niej remiza nie zobaczy, że jedziesz. Dotknij, aby nadać
-                zgodę.
-              </Text>
-            </TouchableOpacity>
-          )}
+              styles={styles}
+            />
+            <SettingRow
+              label="TRYB NIE PRZESZKADZAĆ"
+              onPress={() => openAndroidSettings(DND_SETTINGS)}
+              styles={styles}
+            />
+            <SettingRow
+              label="OPTYMALIZACJA BATERII"
+              onPress={() => openAndroidSettings(BATTERY_SETTINGS)}
+              styles={styles}
+              last
+            />
+          </View>
+
+          <TouchableOpacity
+            style={styles.rowCard}
+            onPress={() => navigation.navigate("ActiveAlarms")}
+            activeOpacity={0.85}
+          >
+            <Text style={styles.rowTitle}>AKTYWNE ALARMY</Text>
+            <Text style={styles.chevron}>›</Text>
+          </TouchableOpacity>
 
           <TouchableOpacity
             style={styles.rowCard}
@@ -256,18 +366,6 @@ export default function HomeScreen({ navigation }: Props) {
             </TouchableOpacity>
           )}
 
-          {__DEV__ && (
-            <TouchableOpacity
-              style={styles.testBtn}
-              onPress={testAlarmNotification}
-              activeOpacity={0.85}
-            >
-              <Text style={styles.testBtnText}>
-                POWIADOMIENIE TESTOWE ZA 10 S
-              </Text>
-            </TouchableOpacity>
-          )}
-
           <View style={styles.brand}>
             <Image
               source={require("../../assets/images/android-icon-foreground.png")}
@@ -275,7 +373,7 @@ export default function HomeScreen({ navigation }: Props) {
               resizeMode="contain"
             />
           </View>
-        </View>
+        </ScrollView>
       </SafeAreaView>
     </View>
   );
@@ -316,7 +414,7 @@ const makeStyles = (c: Palette) =>
     letterSpacing: 1,
   },
 
-  body: { flex: 1, paddingHorizontal: 20, gap: 16 },
+  body: { flexGrow: 1, paddingHorizontal: 20, paddingBottom: 24, gap: 16 },
 
   card: {
     backgroundColor: c.cardBg,
@@ -376,26 +474,25 @@ const makeStyles = (c: Palette) =>
   rowSub: { color: c.textDim, fontSize: 12, marginTop: 2, fontWeight: "600" },
   chevron: { color: c.textDim, fontSize: 26, fontWeight: "300" },
 
-  warnCard: {
-    backgroundColor: c.errorBg,
-    borderRadius: 0,
-    borderWidth: 4,
-    borderColor: c.red,
-    padding: 16,
-    ...CARD_SHADOW,
+  settingRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingTop: 14,
+    marginTop: 14,
+    borderTopWidth: 1,
+    borderTopColor: c.border,
   },
-  warnTitle: {
-    color: c.red,
-    fontSize: 14,
-    fontWeight: "900",
-    letterSpacing: 0.3,
-  },
-  warnText: {
-    color: c.textLight,
+  settingRowLast: {},
+  settingTextWrap: { flex: 1, paddingRight: 12 },
+  settingLabel: { color: c.textLight, fontSize: 14, fontWeight: "900" },
+  settingValue: {
+    color: c.textDim,
     fontSize: 13,
-    fontWeight: "600",
-    marginTop: 6,
+    fontWeight: "900",
+    letterSpacing: 0.5,
   },
+  settingValueOk: { color: c.green },
+  settingValueBad: { color: c.red },
 
   testBtn: {
     paddingVertical: 18,

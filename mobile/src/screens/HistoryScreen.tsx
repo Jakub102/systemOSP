@@ -26,6 +26,20 @@ const PAGE_SIZE = 20;
 // na nowo dla kazdego wiersza listy.
 type Styles = ReturnType<typeof makeStyles>;
 
+// Brak odpowiedzi to osobny przypadek. Pokazywanie go jako "NIE JECHALEM"
+// falszowalo historie strazaka, ktory alarmu po prostu nie zobaczyl.
+const CARD_LABELS: Record<string, string> = {
+  going: "WYJAZD POTWIERDZONY",
+  not_going: "WYJAZD ODWOŁANY",
+  no_answer: "BEZ ODPOWIEDZI",
+};
+
+const PILL_LABELS: Record<string, string> = {
+  going: "JECHAŁEM",
+  not_going: "NIE JECHAŁEM",
+  no_answer: "BRAK ODPOWIEDZI",
+};
+
 function HistoryCard({
   item,
   c,
@@ -35,7 +49,9 @@ function HistoryCard({
   c: Palette;
   styles: Styles;
 }) {
-  const isGoing = item.myStatus === "going";
+  const status = item.myStatus ?? "no_answer";
+  const pillColor =
+    status === "going" ? c.green : status === "not_going" ? c.red : c.textDim;
   const date = item.createdAt
     ? format(new Date(item.createdAt), "d MMM yyyy, HH:mm", { locale: pl })
     : "brak daty";
@@ -43,17 +59,15 @@ function HistoryCard({
   return (
     <View style={styles.card}>
       <Text style={styles.cardLabel}>
-        {isGoing ? "WYJAZD POTWIERDZONY" : "WYJAZD ODWOŁANY"}
+        {CARD_LABELS[status] ?? "ZDARZENIE"}
       </Text>
       <Text style={styles.itemType}>{item.incidentType || "ZDARZENIE"}</Text>
       <Text style={styles.itemAddr}>{item.address}</Text>
       <View style={styles.cardFooter}>
         <Text style={styles.itemDate}>{date}</Text>
-        <View
-          style={[styles.pill, { backgroundColor: isGoing ? c.green : c.red }]}
-        >
+        <View style={[styles.pill, { backgroundColor: pillColor }]}>
           <Text style={styles.pillText}>
-            {isGoing ? "JECHAŁEM" : "NIE JECHAŁEM"}
+            {PILL_LABELS[status] ?? status.toUpperCase()}
           </Text>
         </View>
       </View>

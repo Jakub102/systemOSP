@@ -171,6 +171,8 @@ const makeStyles = (c: Palette) =>
   scrollContent: {
     paddingHorizontal: 24,
     paddingTop: 24,
+    // Bez tego ostatnia karta chowala sie za przyciskami w stopce.
+    paddingBottom: 24,
     alignItems: "center",
   },
   incidentType: {

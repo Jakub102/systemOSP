@@ -24,6 +24,7 @@ import {
 } from "./src/services/AlarmService";
 import AlarmScreen from "./src/screens/AlarmScreen";
 import AlarmConfirmScreen from "./src/screens/AlarmConfirmScreen";
+import ActiveAlarmsScreen from "./src/screens/ActiveAlarmsScreen";
 import HistoryScreen from "./src/screens/HistoryScreen";
 import HomeScreen from "./src/screens/HomeScreen";
 import LoginScreen from "./src/screens/LoginScreen";
@@ -97,15 +98,16 @@ export default function App() {
         const status = action === ACTION_GOING ? "going" : "not_going";
         cancelAlarmNotification(alarmData.alarmId);
 
-        // Decyzja z powiadomienia dziala tak samo jak przycisk w aplikacji.
-        if (action === ACTION_GOING) {
-          startTracking(alarmData.alarmId).catch(() => {});
-        } else {
-          stopTracking().catch(() => {});
-        }
-
         sendAlarmResponse(alarmData.alarmId, status)
-          .then(() => {
+          .then((result) => {
+            // Serwer przyjmuje lokalizacje dopiero po deklaracji udzialu,
+            // wiec sledzenie startuje po odpowiedzi, nigdy przed nia.
+            if (status === "going" && !result.shouldStopTracking) {
+              startTracking(alarmData.alarmId).catch(() => {});
+            } else {
+              stopTracking().catch(() => {});
+            }
+
             if (navigationRef.isReady()) {
               navigationRef.navigate("AlarmConfirm", { alarmData, status });
             }
@@ -169,6 +171,7 @@ export default function App() {
           <Stack.Screen name="AlarmScreen" component={AlarmScreen} />
           <Stack.Screen name="AlarmConfirm" component={AlarmConfirmScreen} />
           <Stack.Screen name="History" component={HistoryScreen} />
+          <Stack.Screen name="ActiveAlarms" component={ActiveAlarmsScreen} />
         </Stack.Navigator>
       </NavigationContainer>
     </>
