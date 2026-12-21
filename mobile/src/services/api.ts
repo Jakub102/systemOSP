@@ -1,9 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import axios from 'axios';
 
-// Jeden klient HTTP dla calej aplikacji. Wydzielony z AlarmService, zeby
-// zadanie lokalizacji w tle moglo z niego korzystac bez wciagania Firebase
-// i powiadomien do kontekstu, ktory dziala przy zamknietej aplikacji.
 
 const API_BASE = process.env.EXPO_PUBLIC_API_URL ?? '';
 

@@ -20,23 +20,15 @@ const isNative = !!NativeModules.RNFBAppModule;
 
 type MessagingFn = () => FirebaseMessagingTypes.Module;
 
-// Ustawienia kanalu sa w Androidzie niezmienne po jego utworzeniu, wiec kazda
-// zmiana dzwieku albo kategorii audio wymaga NOWEGO id. Stare kasujemy nizej.
 export const ALARM_CHANNEL_ID = 'osp-alarm-v5';
 const LEGACY_CHANNEL_IDS = ['osp-alarm', 'osp-alarm-v2', 'osp-alarm-v3', 'osp-alarm-v4'];
 const ALARM_SOUND = 'syrena.wav';
-// Identyfikator kategorii nie moze zawierac znakow ':' ani '-'.
 export const ALARM_CATEGORY_ID = 'ospalarm';
 export const ACTION_GOING = 'going';
 export const ACTION_NOT_GOING = 'notgoing';
-// Komunikaty informacyjne nie moga isc kanalem alarmowym, bo graja
-// syrena na strumieniu alarmowym i budza telefon jak wezwanie.
 export const INFO_CHANNEL_ID = 'osp-info-v1';
 export const MESSAGE_TYPE_ALARM = 'alarm';
 export const MESSAGE_TYPE_VEHICLE_DEPARTED = 'vehicle_departed';
-// Backend nie wysyla juz alarmow na temat FCM, tylko multicastem na
-// tokeny urzadzen pobrane z bazy. Telefon, ktory nie zarejestruje
-// swojego tokenu, nie dostanie nic.
 const FCM_TOKEN_KEY = 'fcmToken';
 
 let messagingFn: MessagingFn | null = null;
@@ -49,8 +41,6 @@ if (isNative) {
   }
 }
 
-// Alarm na pierwszym planie obsluguje AlarmScreen z wlasna syrena, wiec
-// powiadomienie w belce byloby drugim zrodlem dzwieku.
 Notifications.setNotificationHandler({
   handleNotification: async () => ({
     shouldShowBanner: false,
@@ -60,20 +50,11 @@ Notifications.setNotificationHandler({
   }),
 });
 
-// Klient HTTP i tryb mock mieszkaja teraz w api.ts. Reeksport zostawiamy,
-// zeby ekrany importujace je z AlarmService dzialaly bez zmian.
 export { IS_MOCK_API };
 export { setUnauthorizedHandler } from './api';
 
 const VIBRATION_PATTERN = [0, 800, 200, 800, 200, 1000];
 
-/**
- * Kanal alarmowy i przyciski powiadomienia.
- *
- * Kluczowe jest audioAttributes.usage ustawione na ALARM: dzieki temu syrena
- * gra na strumieniu alarmowym, a nie multimediow, wiec wyciszona muzyka nie
- * ucisza alarmu. bypassDnd pozwala przebic tryb "Nie przeszkadzac".
- */
 export const setupNotificationChannels = async (): Promise<void> => {
   if (Platform.OS !== 'android') return;
 
@@ -131,9 +112,6 @@ const toNumberOrNull = (value: unknown): number | null => {
 const toStringOr = (value: unknown, fallback: string): string =>
   typeof value === 'string' && value ? value : fallback;
 
-// Backend wysyla kilka rodzajow wiadomosci jednym kanalem FCM i rozroznia
-// je polem type. Starsze zgloszenia tego pola nie mialy, wiec brak
-// wartosci traktujemy jako alarm.
 export const parseMessageType = (
   payload: Record<string, unknown> | null | undefined,
 ): string => toStringOr(payload?.type, MESSAGE_TYPE_ALARM);
@@ -165,7 +143,6 @@ export const parseAlarmData = (
 ): AlarmData | null => {
   if (parseMessageType(payload) !== MESSAGE_TYPE_ALARM) return null;
 
-  // backend (FcmService) wysyla incident_id, category_name itd. a nie alarmId
   const alarmId = payload?.alarmId ?? payload?.incident_id;
   if (typeof alarmId !== 'string' || !alarmId) return null;
 
@@ -187,6 +164,7 @@ export const parseAlarmData = (
     stationLat: toNumberOrNull(payload?.stationLat),
     stationLng: toNumberOrNull(payload?.stationLng),
     responseDeadlineMinutes: deadline ?? 3,
+    receivedAt: toNumberOrNull(payload?.receivedAt) ?? Date.now(),
   };
 };
 
@@ -200,15 +178,13 @@ const alarmToPayload = (alarm: AlarmData): Record<string, string> => ({
   stationLat: String(alarm.stationLat ?? ''),
   stationLng: String(alarm.stationLng ?? ''),
   responseDeadlineMinutes: String(alarm.responseDeadlineMinutes ?? 3),
+  receivedAt: String(alarm.receivedAt ?? Date.now()),
 });
 
 export const showAlarmNotification = async (
   alarm: AlarmData,
   delaySeconds = 0,
 ): Promise<void> => {
-  // Kanal podaje sie w triggerze. Przy trigger: null Android publikuje
-  // powiadomienie na kanale domyslnym, czyli bez syreny, bez wlasnej
-  // wibracji i bez obejscia trybu Nie przeszkadzac.
   const trigger: Notifications.NotificationTriggerInput =
     delaySeconds > 0
       ? {
@@ -220,8 +196,6 @@ export const showAlarmNotification = async (
       : { channelId: ALARM_CHANNEL_ID };
 
   await Notifications.scheduleNotificationAsync({
-    // alarmId jako identyfikator powiadomienia - ten sam alarm nie zdubluje sie
-    // w belce i da sie je potem skasowac po odpowiedzi.
     identifier: alarm.alarmId,
     content: {
       title: alarm.incidentType,
@@ -252,8 +226,6 @@ export const showVehicleDepartedNotification = async (
   });
 };
 
-// Zastep wyjechal, wiec dojazd do remizy stracil sens. Serwer wysyla ten
-// komunikat wlasnie po to, zebysmy przestali nadawac pozycje.
 export const handleVehicleDeparted = async (
   payload: Record<string, unknown> | null | undefined,
 ): Promise<boolean> => {
@@ -302,7 +274,6 @@ export const registerBackgroundHandler = () => {
   }
 };
 
-/** Uprawnienie do powiadomien (Android 13+ oraz iOS). */
 export const requestPushPermission = async (): Promise<boolean> => {
   const current = await Notifications.getPermissionsAsync();
   if (current.granted) return true;
@@ -312,7 +283,6 @@ export const requestPushPermission = async (): Promise<boolean> => {
   return result.granted;
 };
 
-/** Czy aplikacja moze dzis wyswietlac powiadomienia - do ostrzezenia w UI. */
 export const hasNotificationPermission = async (): Promise<boolean> => {
   const current = await Notifications.getPermissionsAsync();
   return current.granted;
@@ -364,7 +334,6 @@ export const initFCM = async (
   };
 };
 
-// Backend nazywa decyzje inaczej niz ekran alarmu.
 const ATTENDANCE_BY_STATUS: Record<string, string> = {
   going: 'accepted',
   not_going: 'rejected',
@@ -400,8 +369,6 @@ export const sendAlarmResponse = async (
   return { success: true, shouldStopTracking: !!data?.should_stop_tracking };
 };
 
-// Zdarzenia, ktore wciaz trwaja. Pozwalaja zmienic decyzje, gdy ktos
-// odrzucil alarm przez pomylke albo zwolnil sie juz po odmowie.
 export const fetchActiveIncidents = async (): Promise<ActiveIncident[]> => {
   if (IS_MOCK_API) {
     await new Promise((resolve) => setTimeout(resolve, 300));
@@ -433,8 +400,6 @@ interface IncidentHistoryRow {
   my_attendance_status?: string | null;
 }
 
-// Serwer rozroznia cztery stany uczestnictwa, ekran historii trzy. Strazak
-// obecny na miejscu to nadal strazak, ktory pojechal.
 const HISTORY_STATUS: Record<string, AlarmHistoryItem['myStatus']> = {
   accepted: 'going',
   on_scene: 'going',
@@ -537,9 +502,9 @@ export const login = async (email: string, password: string): Promise<UserProfil
   await AsyncStorage.setItem('authToken', data.token);
   await persistProfile(data.user);
 
-  // Token FCM zwykle istnieje juz przed logowaniem, ale nie dalo sie go
-  // wtedy zarejestrowac. Teraz telefon trafia na liste urzadzen.
-  const fcmToken = await AsyncStorage.getItem(FCM_TOKEN_KEY);
+  const fcmToken =
+    (await AsyncStorage.getItem(FCM_TOKEN_KEY)) ??
+    (messagingFn ? await messagingFn().getToken().catch(() => null) : null);
   if (fcmToken) await registerDeviceToken(fcmToken);
 
   return data.user;
@@ -554,7 +519,6 @@ export const fetchMe = async (): Promise<UserProfile | null> => {
 export const READINESS_ACTIVE = 'active';
 export const READINESS_INACTIVE = 'in_active';
 
-/** Serwer wysyla alarm wylacznie do strazakow w gotowosci. */
 export const updateReadiness = async (isAvailable: boolean): Promise<void> => {
   const readinessStatus = isAvailable ? READINESS_ACTIVE : READINESS_INACTIVE;
 
@@ -584,9 +548,6 @@ export const registerDeviceToken = async (token: string): Promise<void> => {
 
   if (IS_MOCK_API) return;
 
-  // Endpoint stoi za Sanctum. Bez tokenu logowania odpowiedzialby 401,
-  // a nasz interceptor wyrzucilby uzytkownika na ekran logowania przy
-  // samym starcie aplikacji. Rejestracje odkladamy wiec do logowania.
   const authToken = await AsyncStorage.getItem('authToken');
   if (!authToken) return;
 
@@ -613,10 +574,7 @@ export const logout = async (): Promise<void> => {
   try {
     const token = await AsyncStorage.getItem('authToken');
     if (token) await api.post('/logout').catch(() => {});
-    // Po wylogowaniu telefon musi zniknac z listy urzadzen, inaczej
-    // dalej dostawalby alarmy nie swojej jednostki.
     await unregisterDeviceToken().catch(() => {});
-    // Wylogowany telefon nie ma po co nadawac pozycji.
     await stopTracking().catch(() => {});
   } finally {
     await AsyncStorage.multiRemove([

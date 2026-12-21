@@ -21,12 +21,6 @@
         }
       ],
       [
-        "expo-av",
-        {
-          "microphonePermission": false
-        }
-      ],
-      [
         "expo-location",
         {
           "locationAlwaysAndWhenInUsePermission": "Aplikacja przekazuje Twoja pozycje do remizy, gdy jedziesz do zdarzenia.",

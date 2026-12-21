@@ -22,12 +22,8 @@ type Props = StackScreenProps<RootStackParamList, "History">;
 
 const PAGE_SIZE = 20;
 
-// Style powstaja raz w ekranie i sa przekazywane w dol, zeby nie tworzyc ich
-// na nowo dla kazdego wiersza listy.
 type Styles = ReturnType<typeof makeStyles>;
 
-// Brak odpowiedzi to osobny przypadek. Pokazywanie go jako "NIE JECHALEM"
-// falszowalo historie strazaka, ktory alarmu po prostu nie zobaczyl.
 const CARD_LABELS: Record<string, string> = {
   going: "WYJAZD POTWIERDZONY",
   not_going: "WYJAZD ODWOŁANY",

@@ -7,6 +7,7 @@ export interface AlarmData {
   stationLat?: number | null;
   stationLng?: number | null;
   responseDeadlineMinutes?: number;
+  receivedAt?: number;
 }
 
 export interface AlarmHistoryItem {

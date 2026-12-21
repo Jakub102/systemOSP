@@ -19,6 +19,7 @@ import {
   registerBackgroundHandler,
   cancelAlarmNotification,
   parseAlarmData,
+  showAlarmNotification,
   ACTION_GOING,
   ACTION_NOT_GOING,
 } from "./src/services/AlarmService";
@@ -84,8 +85,6 @@ export default function App() {
       console.warn("Nie udalo sie przygotowac kanalu powiadomien:", e),
     );
 
-    // Reakcja na powiadomienie: tapniecie w tresc otwiera ekran alarmu,
-    // a przyciski JADE / NIE JADE wysylaja decyzje od razu.
     const handleResponse = (response: Notifications.NotificationResponse) => {
       const alarmData = parseAlarmData(
         response.notification.request.content.data,
@@ -100,8 +99,6 @@ export default function App() {
 
         sendAlarmResponse(alarmData.alarmId, status)
           .then((result) => {
-            // Serwer przyjmuje lokalizacje dopiero po deklaracji udzialu,
-            // wiec sledzenie startuje po odpowiedzi, nigdy przed nia.
             if (status === "going" && !result.shouldStopTracking) {
               startTracking(alarmData.alarmId).catch(() => {});
             } else {
@@ -112,7 +109,10 @@ export default function App() {
               navigationRef.navigate("AlarmConfirm", { alarmData, status });
             }
           })
-          .catch((e) => console.warn("Quick response error:", e));
+          .catch(() => {
+            showAlarmNotification(alarmData).catch(() => {});
+            openAlarm(alarmData);
+          });
         return;
       }
 
@@ -122,7 +122,6 @@ export default function App() {
     const responseSub =
       Notifications.addNotificationResponseReceivedListener(handleResponse);
 
-    // Alarm, ktory podniosl aplikacje z martwych.
     Notifications.getLastNotificationResponseAsync()
       .then((response) => {
         if (response) handleResponse(response);
