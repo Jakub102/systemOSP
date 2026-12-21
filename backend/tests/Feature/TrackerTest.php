@@ -5,8 +5,10 @@ namespace Tests\Feature;
 use App\Models\Account;
 use App\Models\Firehouse;
 use App\Models\Incident;
+use App\Models\IncidentUser;
 use App\Models\Role;
 use App\Models\User;
+use Database\Seeders\DatabaseSeeder;
 use Database\Seeders\RolesSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -380,5 +382,26 @@ class TrackerTest extends TestCase
             ])
             ->assertOk()
             ->assertJsonPath('attendance_status', 'accepted');
+    }
+
+    public function test_database_seeder_assigns_each_firefighter_to_at_most_one_active_incident(): void
+    {
+        $this->seed(DatabaseSeeder::class);
+
+        $activeIncidentIds = Incident::where('status', 'ACTIVE')->pluck('id');
+        $this->assertNotEmpty($activeIncidentIds);
+
+        $duplicateActiveUsers = IncidentUser::query()
+            ->whereIn('incident_id', $activeIncidentIds)
+            ->whereIn('attendance_status', ['accepted', 'on_scene'])
+            ->select('user_id')
+            ->groupBy('user_id')
+            ->havingRaw('COUNT(*) > 1')
+            ->pluck('user_id');
+
+        $this->assertTrue(
+            $duplicateActiveUsers->isEmpty(),
+            'Znaleziono strażaków przypisanych do wielu aktywnych zdarzeń naraz: '.$duplicateActiveUsers->implode(', ')
+        );
     }
 }

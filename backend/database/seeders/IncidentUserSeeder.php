@@ -181,11 +181,20 @@ class IncidentUserSeeder extends Seeder
             ],
         ]);
 
-        // Incydent INC-1005 (ID 5) — część zespołu zebrana, część w drodze
+        // =========================================================================
+        // AKTYWNE ZDARZENIA (ID 5, 6, 7) — ZBIORY UCZESTNIKÓW SĄ CAŁKOWICIE ROZŁĄCZNE!
+        // Żaden strażak nie może fizycznie ani programowo brać udziału w dwóch
+        // aktywnych zdarzeniach jednocześnie:
+        // - INC-1005 (ID 5): user_id 9, 10, 11 (Dowódca + Kierowca + Ratownik)
+        // - INC-1006 (ID 6): user_id 7, 8, 13  (Dowódca + Kierowca + Ratownik)
+        // - INC-1007 (ID 7): user_id 2, 3, 4, 5, 6 (pełny scenariusz pod mapę live)
+        // =========================================================================
+
+        // Incydent INC-1005 (ID 5) — część zespołu w remizie, dowódca w drodze
         DB::table('incident_user')->insert([
             [
                 'incident_id' => 5,
-                'user_id' => 4, // Piotr Wiśniewski (Naczelnik, Dowódca)
+                'user_id' => 9, // Marcin Dąbrowski (Kierowca, Ratownik)
                 'attendance_status' => 'on_scene',
                 'confirmed_latitude' => 54.52212,
                 'confirmed_longitude' => 18.52518,
@@ -195,7 +204,7 @@ class IncidentUserSeeder extends Seeder
             ],
             [
                 'incident_id' => 5,
-                'user_id' => 3, // Adam Nowak (Dowódca, Kierowca)
+                'user_id' => 10, // Paweł Kozłowski (Ratownik)
                 'attendance_status' => 'on_scene',
                 'confirmed_latitude' => 54.52192,
                 'confirmed_longitude' => 18.52485,
@@ -205,21 +214,11 @@ class IncidentUserSeeder extends Seeder
             ],
             [
                 'incident_id' => 5,
-                'user_id' => 5, // Michał Wójcik (Kierowca)
+                'user_id' => 11, // Maciej Jankowski (Dowódca, Ratownik) — Grabówek (~0.8 km)
                 'attendance_status' => 'accepted',
-                'confirmed_latitude' => 54.51720,
-                'confirmed_longitude' => 18.52950,
+                'confirmed_latitude' => 54.52850,
+                'confirmed_longitude' => 18.52900,
                 'confirmed_at' => $now->copy()->subMinutes(2),
-                'created_at' => $now,
-                'updated_at' => $now,
-            ],
-            [
-                'incident_id' => 5,
-                'user_id' => 6, // Tomasz Kamiński (Ratownik)
-                'attendance_status' => 'pending',
-                'confirmed_latitude' => null,
-                'confirmed_longitude' => null,
-                'confirmed_at' => null,
                 'created_at' => $now,
                 'updated_at' => $now,
             ],
@@ -229,7 +228,7 @@ class IncidentUserSeeder extends Seeder
         DB::table('incident_user')->insert([
             [
                 'incident_id' => 6,
-                'user_id' => 4,
+                'user_id' => 13, // Marek Krawczyk (Dowódca, Kierowca, Ratownik)
                 'attendance_status' => 'on_scene',
                 'confirmed_latitude' => 54.52205,
                 'confirmed_longitude' => 18.52505,
@@ -239,7 +238,7 @@ class IncidentUserSeeder extends Seeder
             ],
             [
                 'incident_id' => 6,
-                'user_id' => 3,
+                'user_id' => 7, // Kamil Zieliński (Kierowca, Ratownik)
                 'attendance_status' => 'on_scene',
                 'confirmed_latitude' => 54.52195,
                 'confirmed_longitude' => 18.52495,
@@ -249,31 +248,11 @@ class IncidentUserSeeder extends Seeder
             ],
             [
                 'incident_id' => 6,
-                'user_id' => 5,
+                'user_id' => 8, // Łukasz Szymański (Ratownik)
                 'attendance_status' => 'on_scene',
                 'confirmed_latitude' => 54.52210,
                 'confirmed_longitude' => 18.52510,
-                'confirmed_at' => $now->copy()->subSeconds(25),
-                'created_at' => $now,
-                'updated_at' => $now,
-            ],
-            [
-                'incident_id' => 6,
-                'user_id' => 6,
-                'attendance_status' => 'on_scene',
-                'confirmed_latitude' => 54.52200,
-                'confirmed_longitude' => 18.52520,
                 'confirmed_at' => $now->copy()->subSeconds(15),
-                'created_at' => $now,
-                'updated_at' => $now,
-            ],
-            [
-                'incident_id' => 6,
-                'user_id' => 7,
-                'attendance_status' => 'on_scene',
-                'confirmed_latitude' => 54.52190,
-                'confirmed_longitude' => 18.52490,
-                'confirmed_at' => $now->copy()->subSeconds(10),
                 'created_at' => $now,
                 'updated_at' => $now,
             ],
@@ -282,9 +261,8 @@ class IncidentUserSeeder extends Seeder
         // =========================================================================
         // OSTATNIE AKTYWNE ZDARZENIE: INC-1007 (ID 7) — pełny scenariusz pod mapę:
         // - 2 strażaków już na miejscu w remizie (on_scene, < 40 m od OSP Gdynia)
-        // - 5 strażaków potwierdziło i jedzie do remizy (accepted, okolice Gdyni 0.7–1.8 km)
-        // - 2 strażaków odrzuciło udział (rejected, brak GPS)
-        // - 2 strażaków jeszcze nie odpowiedziało (pending)
+        // - 2 strażaków potwierdziło i jedzie do remizy (accepted, okolice Gdyni 0.8–0.9 km)
+        // - 1 strażak jeszcze nie odpowiedział (pending)
         // =========================================================================
         DB::table('incident_user')->insert([
             // --- NA MIEJSCU W REMIZIE (on_scene) ---
@@ -330,73 +308,11 @@ class IncidentUserSeeder extends Seeder
                 'created_at' => $now,
                 'updated_at' => $now,
             ],
-            [
-                'incident_id' => 7,
-                'user_id' => 7, // Kamil Zieliński (Kierowca, Ratownik) — Chylonia (~1.8 km)
-                'attendance_status' => 'accepted',
-                'confirmed_latitude' => 54.53150,
-                'confirmed_longitude' => 18.50300,
-                'confirmed_at' => $now->copy()->subSeconds(15),
-                'created_at' => $now,
-                'updated_at' => $now,
-            ],
-            [
-                'incident_id' => 7,
-                'user_id' => 8, // Łukasz Szymański (Ratownik) — Śródmieście (~1.5 km)
-                'attendance_status' => 'accepted',
-                'confirmed_latitude' => 54.51100,
-                'confirmed_longitude' => 18.53900,
-                'confirmed_at' => $now->copy()->subSeconds(5),
-                'created_at' => $now,
-                'updated_at' => $now,
-            ],
-            [
-                'incident_id' => 7,
-                'user_id' => 11, // Maciej Jankowski (Dowódca, Ratownik) — Grabówek (~0.8 km)
-                'attendance_status' => 'accepted',
-                'confirmed_latitude' => 54.52850,
-                'confirmed_longitude' => 18.52900,
-                'confirmed_at' => $now->copy()->subSeconds(20),
-                'created_at' => $now,
-                'updated_at' => $now,
-            ],
 
-            // --- ODRZUCILI UDZIAŁ (rejected) ---
-            [
-                'incident_id' => 7,
-                'user_id' => 9, // Marcin Dąbrowski (Kierowca, Ratownik)
-                'attendance_status' => 'rejected',
-                'confirmed_latitude' => null,
-                'confirmed_longitude' => null,
-                'confirmed_at' => $now->copy()->subSeconds(90),
-                'created_at' => $now,
-                'updated_at' => $now,
-            ],
-            [
-                'incident_id' => 7,
-                'user_id' => 10, // Paweł Kozłowski (Ratownik)
-                'attendance_status' => 'rejected',
-                'confirmed_latitude' => null,
-                'confirmed_longitude' => null,
-                'confirmed_at' => $now->copy()->subSeconds(75),
-                'created_at' => $now,
-                'updated_at' => $now,
-            ],
-
-            // --- OCZEKUJĄ NA ODPOWIEDŹ (pending) ---
+            // --- OCZEKUJE NA ODPOWIEDŹ (pending) ---
             [
                 'incident_id' => 7,
                 'user_id' => 2, // Jan Kowalski (Administrator, Strażak)
-                'attendance_status' => 'pending',
-                'confirmed_latitude' => null,
-                'confirmed_longitude' => null,
-                'confirmed_at' => null,
-                'created_at' => $now,
-                'updated_at' => $now,
-            ],
-            [
-                'incident_id' => 7,
-                'user_id' => 13, // Marek Krawczyk (Dowódca, Kierowca, Ratownik)
                 'attendance_status' => 'pending',
                 'confirmed_latitude' => null,
                 'confirmed_longitude' => null,
