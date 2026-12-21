@@ -45,7 +45,6 @@ export default function AlarmScreen({ route, navigation }: Props) {
     (newStatus) => navigation.replace("AlarmConfirm", { alarmData, status: newStatus }),
   );
 
-  // Syrena milknie od razu po naciśnięciu, a wraca, jeśli wysyłka się nie uda.
   useAlarmSound(!!alarmData && status === ALARM_STATUS.PENDING && !isLoading);
 
   useEffect(() => {
@@ -185,7 +184,6 @@ const makeStyles = (c: Palette) =>
   scrollContent: {
     paddingHorizontal: 24,
     paddingTop: 24,
-    // Odstęp od przycisków w stopce.
     paddingBottom: 24,
     alignItems: "center",
   },
@@ -313,6 +311,5 @@ const makeStyles = (c: Palette) =>
     letterSpacing: 1,
   },
   btnDimmed: { opacity: 0.4 },
-  // Wysokość jak tekst przycisku, żeby przycisk nie skakał.
   btnLoader: { height: 42 },
 });

@@ -20,19 +20,15 @@ const isNative = !!NativeModules.RNFBAppModule;
 
 type MessagingFn = () => FirebaseMessagingTypes.Module;
 
-// Kanału nie da się zmienić po utworzeniu, więc zmiana dźwięku wymaga nowego id.
 export const ALARM_CHANNEL_ID = 'osp-alarm-v5';
 const LEGACY_CHANNEL_IDS = ['osp-alarm', 'osp-alarm-v2', 'osp-alarm-v3', 'osp-alarm-v4'];
 const ALARM_SOUND = 'syrena.wav';
-// Identyfikator kategorii nie moze zawierac znakow ':' ani '-'.
 export const ALARM_CATEGORY_ID = 'ospalarm';
 export const ACTION_GOING = 'going';
 export const ACTION_NOT_GOING = 'notgoing';
-// Osobny kanał na komunikaty, żeby nie grały syreną.
 export const INFO_CHANNEL_ID = 'osp-info-v1';
 export const MESSAGE_TYPE_ALARM = 'alarm';
 export const MESSAGE_TYPE_VEHICLE_DEPARTED = 'vehicle_departed';
-// Backend wysyła alarmy na tokeny urządzeń zapisane w bazie.
 const FCM_TOKEN_KEY = 'fcmToken';
 
 let messagingFn: MessagingFn | null = null;
@@ -45,7 +41,6 @@ if (isNative) {
   }
 }
 
-// Na pierwszym planie alarm obsługuje AlarmScreen.
 Notifications.setNotificationHandler({
   handleNotification: async () => ({
     shouldShowBanner: false,
@@ -60,7 +55,6 @@ export { setUnauthorizedHandler } from './api';
 
 const VIBRATION_PATTERN = [0, 800, 200, 800, 200, 1000];
 
-/** Kanał alarmowy i przyciski powiadomienia. */
 export const setupNotificationChannels = async (): Promise<void> => {
   if (Platform.OS !== 'android') return;
 
@@ -118,7 +112,6 @@ const toNumberOrNull = (value: unknown): number | null => {
 const toStringOr = (value: unknown, fallback: string): string =>
   typeof value === 'string' && value ? value : fallback;
 
-// Brak pola type traktujemy jako alarm.
 export const parseMessageType = (
   payload: Record<string, unknown> | null | undefined,
 ): string => toStringOr(payload?.type, MESSAGE_TYPE_ALARM);
@@ -150,7 +143,6 @@ export const parseAlarmData = (
 ): AlarmData | null => {
   if (parseMessageType(payload) !== MESSAGE_TYPE_ALARM) return null;
 
-  // backend (FcmService) wysyla incident_id, category_name itd. a nie alarmId
   const alarmId = payload?.alarmId ?? payload?.incident_id;
   if (typeof alarmId !== 'string' || !alarmId) return null;
 
@@ -172,7 +164,6 @@ export const parseAlarmData = (
     stationLat: toNumberOrNull(payload?.stationLat),
     stationLng: toNumberOrNull(payload?.stationLng),
     responseDeadlineMinutes: deadline ?? 3,
-    // Od tej chwili liczy się czas na odpowiedź.
     receivedAt: toNumberOrNull(payload?.receivedAt) ?? Date.now(),
   };
 };
@@ -194,7 +185,6 @@ export const showAlarmNotification = async (
   alarm: AlarmData,
   delaySeconds = 0,
 ): Promise<void> => {
-  // Bez channelId w triggerze powiadomienie trafia na kanał domyślny.
   const trigger: Notifications.NotificationTriggerInput =
     delaySeconds > 0
       ? {
@@ -206,7 +196,6 @@ export const showAlarmNotification = async (
       : { channelId: ALARM_CHANNEL_ID };
 
   await Notifications.scheduleNotificationAsync({
-    // alarmId jako identyfikator, żeby można było skasować powiadomienie.
     identifier: alarm.alarmId,
     content: {
       title: alarm.incidentType,
@@ -237,7 +226,6 @@ export const showVehicleDepartedNotification = async (
   });
 };
 
-// Wóz wyjechał, więc kończymy dojazd i śledzenie.
 export const handleVehicleDeparted = async (
   payload: Record<string, unknown> | null | undefined,
 ): Promise<boolean> => {
@@ -286,7 +274,6 @@ export const registerBackgroundHandler = () => {
   }
 };
 
-/** Uprawnienie do powiadomien (Android 13+ oraz iOS). */
 export const requestPushPermission = async (): Promise<boolean> => {
   const current = await Notifications.getPermissionsAsync();
   if (current.granted) return true;
@@ -296,7 +283,6 @@ export const requestPushPermission = async (): Promise<boolean> => {
   return result.granted;
 };
 
-/** Czy aplikacja może wyświetlać powiadomienia. */
 export const hasNotificationPermission = async (): Promise<boolean> => {
   const current = await Notifications.getPermissionsAsync();
   return current.granted;
@@ -348,7 +334,6 @@ export const initFCM = async (
   };
 };
 
-// Backend nazywa decyzje inaczej niz ekran alarmu.
 const ATTENDANCE_BY_STATUS: Record<string, string> = {
   going: 'accepted',
   not_going: 'rejected',
@@ -384,7 +369,6 @@ export const sendAlarmResponse = async (
   return { success: true, shouldStopTracking: !!data?.should_stop_tracking };
 };
 
-// Trwające zdarzenia, w których można zmienić decyzję.
 export const fetchActiveIncidents = async (): Promise<ActiveIncident[]> => {
   if (IS_MOCK_API) {
     await new Promise((resolve) => setTimeout(resolve, 300));
@@ -416,7 +400,6 @@ interface IncidentHistoryRow {
   my_attendance_status?: string | null;
 }
 
-// Cztery stany z serwera sprowadzone do trzech odznak historii.
 const HISTORY_STATUS: Record<string, AlarmHistoryItem['myStatus']> = {
   accepted: 'going',
   on_scene: 'going',
@@ -519,8 +502,6 @@ export const login = async (email: string, password: string): Promise<UserProfil
   await AsyncStorage.setItem('authToken', data.token);
   await persistProfile(data.user);
 
-  // Rejestracja tokenu FCM odłożona do zalogowania. Wylogowanie kasuje
-  // zapisany token, więc wtedy pobieramy go ponownie z Firebase.
   const fcmToken =
     (await AsyncStorage.getItem(FCM_TOKEN_KEY)) ??
     (messagingFn ? await messagingFn().getToken().catch(() => null) : null);
@@ -538,7 +519,6 @@ export const fetchMe = async (): Promise<UserProfile | null> => {
 export const READINESS_ACTIVE = 'active';
 export const READINESS_INACTIVE = 'in_active';
 
-/** Serwer wysyla alarm wylacznie do strazakow w gotowosci. */
 export const updateReadiness = async (isAvailable: boolean): Promise<void> => {
   const readinessStatus = isAvailable ? READINESS_ACTIVE : READINESS_INACTIVE;
 
@@ -568,7 +548,6 @@ export const registerDeviceToken = async (token: string): Promise<void> => {
 
   if (IS_MOCK_API) return;
 
-  // Bez zalogowania endpoint zwraca 401.
   const authToken = await AsyncStorage.getItem('authToken');
   if (!authToken) return;
 

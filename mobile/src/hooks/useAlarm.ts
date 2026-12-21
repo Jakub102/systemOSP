@@ -10,7 +10,6 @@ export const ALARM_STATUS = {
   NO_ANSWER: "no_answer",
 };
 
-// Gdy zgłoszenie nie niesie własnego limitu, przyjmujemy trzy minuty.
 const DEFAULT_DEADLINE_MINUTES = 3;
 
 const formatSeconds = (total: number): string =>
@@ -31,8 +30,6 @@ export const useAlarm = (
   alarmData: AlarmData | null,
   onRespond?: (status: string) => void,
 ) => {
-  // Ekran mógł zostać otwarty później, więc czas liczymy od nadejścia alarmu.
-  // Alarm otwarty po terminie od razu jest przeterminowany, bez mignięcia syreny.
   const initialElapsed = alarmData?.receivedAt ? secondsSince(alarmData.receivedAt) : 0;
   const [status, setStatus] = useState<string>(() => statusAfter(alarmData, initialElapsed));
   const [elapsed, setElapsed] = useState<number>(initialElapsed);
@@ -44,17 +41,13 @@ export const useAlarm = (
 
   const deadlineSeconds = deadlineOf(alarmData);
 
-  // Strażak odpowiedział - alarm jest zamknięty.
   const isAnswered =
     status === ALARM_STATUS.GOING || status === ALARM_STATUS.NOT_GOING;
-  // Limit minął, ale alarm nadal czeka na decyzję.
   const isOverdue = status === ALARM_STATUS.NO_ANSWER;
 
-  // Licznik działa do odpowiedzi, po upływie limitu pokazuje czas od zgłoszenia.
   useEffect(() => {
     if (!alarmData) return;
 
-    // Liczymy od znacznika czasu, bo przy zgaszonym ekranie interwał staje.
     const startedAt = alarmData.receivedAt ?? Date.now();
 
     setElapsed(secondsSince(startedAt));
@@ -69,13 +62,11 @@ export const useAlarm = (
     };
   }, [alarmData?.alarmId]);
 
-  // Po upływie limitu syrena milknie, ale wyjazd nadal można zgłosić.
   useEffect(() => {
     if (status !== ALARM_STATUS.PENDING || deadlineSeconds === 0) return;
     if (elapsed >= deadlineSeconds) setStatus(ALARM_STATUS.NO_ANSWER);
   }, [elapsed, deadlineSeconds, status]);
 
-  // Po odpowiedzi licznik nie ma już czego mierzyć.
   useEffect(() => {
     if (isAnswered && timerRef.current) {
       clearInterval(timerRef.current);
@@ -93,7 +84,6 @@ export const useAlarm = (
       try {
         const result = await sendAlarmResponse(alarmData.alarmId, decision);
 
-        // Alarm obsłużony - powiadomienie z belki jest już niepotrzebne
         cancelAlarmNotification(alarmData.alarmId);
 
         if (timerRef.current) clearInterval(timerRef.current);
@@ -101,7 +91,6 @@ export const useAlarm = (
         const newStatus =
           decision === "going" ? ALARM_STATUS.GOING : ALARM_STATUS.NOT_GOING;
 
-        // Po JADĘ startuje śledzenie, chyba że serwer od razu je zakończył.
         if (newStatus === ALARM_STATUS.GOING && !result.shouldStopTracking) {
           startTracking(alarmData.alarmId).catch(() => {});
         } else {
@@ -127,7 +116,6 @@ export const useAlarm = (
     remaining,
     isAnswered,
     isOverdue,
-    // Duży zegar: najpierw odliczanie do końca limitu, potem czas od zgłoszenia.
     displayTime: isOverdue ? formatSeconds(elapsed) : formatSeconds(remaining),
     displayLabel: isOverdue ? "czas od zgłoszenia" : "czas na odpowiedź",
     elapsedFormatted: formatSeconds(elapsed),

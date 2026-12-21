@@ -85,7 +85,6 @@ export default function App() {
       console.warn("Nie udalo sie przygotowac kanalu powiadomien:", e),
     );
 
-    // Tapnięcie otwiera ekran alarmu, przyciski wysyłają decyzję od razu.
     const handleResponse = (response: Notifications.NotificationResponse) => {
       const alarmData = parseAlarmData(
         response.notification.request.content.data,
@@ -100,7 +99,6 @@ export default function App() {
 
         sendAlarmResponse(alarmData.alarmId, status)
           .then((result) => {
-            // Serwer przyjmuje lokalizację dopiero po deklaracji udziału.
             if (status === "going" && !result.shouldStopTracking) {
               startTracking(alarmData.alarmId).catch(() => {});
             } else {
@@ -112,8 +110,6 @@ export default function App() {
             }
           })
           .catch(() => {
-            // Decyzja nie dotarła do serwera. Przywracamy powiadomienie
-            // i ekran alarmu, żeby strażak mógł odpowiedzieć jeszcze raz.
             showAlarmNotification(alarmData).catch(() => {});
             openAlarm(alarmData);
           });
@@ -126,7 +122,6 @@ export default function App() {
     const responseSub =
       Notifications.addNotificationResponseReceivedListener(handleResponse);
 
-    // Powiadomienie, które uruchomiło aplikację.
     Notifications.getLastNotificationResponseAsync()
       .then((response) => {
         if (response) handleResponse(response);

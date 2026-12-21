@@ -1,7 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import axios from 'axios';
 
-// Wspólny klient HTTP, używany też przez zadanie lokalizacji w tle.
 
 const API_BASE = process.env.EXPO_PUBLIC_API_URL ?? '';
 

@@ -16,30 +16,29 @@ export type Palette = {
 };
 
 export const lightPalette: Palette = {
-  bg: "#E63A2E", // czerwone tło ekranów (emergency)
-  cardBg: "#FFFFFF", // białe karty
+  bg: "#E63A2E",
+  cardBg: "#FFFFFF",
   sand: "#C9A96E",
-  textLight: "#222222", // ciemny tekst na kartach
-  textDim: "#9AA0A6", // przygaszony szary
-  red: "#E63A2E", // czerwień akcentowa / przyciski
-  redDark: "#C32C22", // ciemniejsza czerwień (np. obramowania)
-  green: "#2ECC71", // pozytywne akcje (jadę, telefon)
+  textLight: "#222222",
+  textDim: "#9AA0A6",
+  red: "#E63A2E",
+  redDark: "#C32C22",
+  green: "#2ECC71",
   white: "#FFFFFF",
-  whiteDim: "rgba(255,255,255,0.85)", // podtekst na czerwonym tle
-  border: "#EEEEEE", // delikatne linie na kartach
+  whiteDim: "rgba(255,255,255,0.85)",
+  border: "#EEEEEE",
   inputBg: "#F4F4F6",
   errorBg: "#FFE5E5",
   trackOff: "#C9CDD2",
 };
 
-/** Motyw nocny. */
 export const darkPalette: Palette = {
   bg: "#7A1A13",
   cardBg: "#1C1C1E",
   sand: "#8A7246",
   textLight: "#ECECEC",
   textDim: "#9AA0A6",
-  red: "#FF6B5E", // jaśniejsza czerwień, czytelna na ciemnej karcie
+  red: "#FF6B5E",
   redDark: "#5E1510",
   green: "#3DDC84",
   white: "#FFFFFF",
@@ -50,5 +49,4 @@ export const darkPalette: Palette = {
   trackOff: "#4A4A4D",
 };
 
-/** Paleta dzienna pod starą nazwą. */
 export const C = lightPalette;

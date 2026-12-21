@@ -22,7 +22,6 @@ type Props = StackScreenProps<RootStackParamList, "History">;
 
 const PAGE_SIZE = 20;
 
-// Style tworzone raz i przekazywane do wierszy.
 type Styles = ReturnType<typeof makeStyles>;
 
 const CARD_LABELS: Record<string, string> = {

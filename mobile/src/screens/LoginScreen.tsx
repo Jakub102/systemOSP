@@ -21,7 +21,6 @@ import { RootStackParamList } from "../types";
 
 type Props = StackScreenProps<RootStackParamList, "Login">;
 
-//Tryb demo logowania
 
 const MOCK_EMAIL = "strazak@vfd.pl";
 const MOCK_PASS = "password123";
@@ -44,7 +43,7 @@ export default function LoginScreen({ navigation }: Props) {
 
     
     if (IS_MOCK_API) {
-      await new Promise((r) => setTimeout(r, 400)); // symulacja opóźnienia sieci
+      await new Promise((r) => setTimeout(r, 400));
       if (email.trim().toLowerCase() === MOCK_EMAIL && password === MOCK_PASS) {
         await AsyncStorage.multiSet([
           ["authToken", "dev-mock-token"],

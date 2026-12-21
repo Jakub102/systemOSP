@@ -29,7 +29,6 @@ class AlarmSoundService : Service() {
     acquireWakeLock()
     startSiren()
 
-    // Bezpiecznik na wypadek, gdyby nikt nie zareagowal.
     handler.removeCallbacks(stopRunnable)
     handler.postDelayed(stopRunnable, MAX_DURATION_MS)
 

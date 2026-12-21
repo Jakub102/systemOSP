@@ -36,7 +36,6 @@ type Props = StackScreenProps<RootStackParamList, "Home">;
 
 type Styles = ReturnType<typeof makeStyles>;
 
-// Zgłoszenie do przycisku testowego.
 const TEST_ALARM: AlarmData = {
   alarmId: "TEST-123",
   incidentType: "POŻAR BUDYNKU",
@@ -49,7 +48,6 @@ const TEST_ALARM: AlarmData = {
 };
 
 
-// Tych ustawień Android nie pozwala odczytać, można tylko otworzyć ekran.
 const DND_SETTINGS = "android.settings.NOTIFICATION_POLICY_ACCESS_SETTINGS";
 const BATTERY_SETTINGS = "android.settings.IGNORE_BATTERY_OPTIMIZATION_SETTINGS";
 
@@ -69,7 +67,6 @@ function SettingRow({
   last,
 }: {
   label: string;
-  // true: nadane, false: brak, null: sprawdzam, undefined: nie da sie sprawdzic
   state?: boolean | null;
   onPress: () => void;
   styles: Styles;
@@ -171,7 +168,6 @@ export default function HomeScreen({ navigation }: Props) {
       .catch(() => {});
   }, []);
 
-  // Zgody sprawdzamy z wyprzedzeniem, nie w chwili alarmu.
   const refreshPermissions = useCallback(() => {
     getTrackingPermission()
       .then(setLocationPermission)
@@ -185,7 +181,6 @@ export default function HomeScreen({ navigation }: Props) {
   useEffect(() => {
     refreshPermissions();
 
-    // Ponowne sprawdzenie po powrocie z ustawień systemowych.
     const subscription = AppState.addEventListener("change", (state) => {
       if (state === "active") refreshPermissions();
     });
@@ -237,7 +232,6 @@ export default function HomeScreen({ navigation }: Props) {
     setAvailable(value);
     AsyncStorage.setItem("available", String(value)).catch(() => {});
 
-    // Przy błędzie przywracamy poprzedni stan przełącznika.
     updateReadiness(value).catch(() => {
       setAvailable(previous);
       AsyncStorage.setItem("available", String(previous)).catch(() => {});
@@ -431,7 +425,6 @@ const makeStyles = (c: Palette) =>
   },
   statusValue: { fontSize: 18, fontWeight: "900" },
 
-  // Przełącznik
   track: {
     width: 70,
     height: 40,

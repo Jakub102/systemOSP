@@ -5,7 +5,6 @@ import { api, IS_MOCK_API } from './api';
 
 export const LOCATION_TASK = 'osp-location-tracking';
 
-// Zadanie w tle nie widzi stanu Reacta, więc id zdarzenia trzymamy w pamięci.
 const INCIDENT_KEY = 'trackingIncidentId';
 
 const UPDATE_INTERVAL_MS = 15000;
@@ -40,7 +39,6 @@ export const stopTracking = async (): Promise<void> => {
   await AsyncStorage.removeItem(INCIDENT_KEY).catch(() => {});
 };
 
-// Zwraca true, gdy serwer zakończył śledzenie.
 const sendPosition = async (
   incidentId: string,
   latitude: number,
@@ -64,7 +62,6 @@ const sendPosition = async (
       return true;
     }
   } catch (e) {
-    // Brak zasięgu w drodze jest normalny, kolejna pozycja poleci za chwilę.
     const message = e instanceof Error ? e.message : String(e);
     console.warn('[GPS] wysylka pozycji nieudana:', message);
   }
@@ -102,7 +99,6 @@ export const getTrackingPermission = async (): Promise<TrackingPermission> => {
   return background.status === 'granted' ? 'granted' : 'foreground-only';
 };
 
-// Zgoda "zawsze" to na Androidzie osobny krok po zgodzie na czas używania.
 export const requestTrackingPermission = async (): Promise<TrackingPermission> => {
   const foreground = await Location.requestForegroundPermissionsAsync();
   if (foreground.status !== 'granted') return 'denied';
@@ -126,7 +122,6 @@ export const startTracking = async (
     return permission;
   }
 
-  // Pierwsza pozycja od razu, bez czekania na cykl zadania.
   try {
     const current = await Location.getCurrentPositionAsync({
       accuracy: Location.Accuracy.Balanced,

@@ -155,8 +155,6 @@ export default function ActiveAlarmsScreen(_: Props) {
     );
   }, []);
 
-  // Serwer nadpisuje poprzednią decyzję. Pokazujemy ją od razu,
-  // a jeśli wysyłka się nie uda, wracamy do poprzedniej.
   const handleRespond = useCallback(
     async (incident: ActiveIncident, decision: string) => {
       const previous = incident.my_attendance_status ?? "pending";
