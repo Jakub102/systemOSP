@@ -20,8 +20,7 @@ const isNative = !!NativeModules.RNFBAppModule;
 
 type MessagingFn = () => FirebaseMessagingTypes.Module;
 
-// Ustawienia kanalu sa w Androidzie niezmienne po jego utworzeniu, wiec kazda
-// zmiana dzwieku albo kategorii audio wymaga NOWEGO id. Stare kasujemy nizej.
+// Kanału nie da się zmienić po utworzeniu, więc zmiana dźwięku wymaga nowego id.
 export const ALARM_CHANNEL_ID = 'osp-alarm-v5';
 const LEGACY_CHANNEL_IDS = ['osp-alarm', 'osp-alarm-v2', 'osp-alarm-v3', 'osp-alarm-v4'];
 const ALARM_SOUND = 'syrena.wav';
@@ -29,14 +28,11 @@ const ALARM_SOUND = 'syrena.wav';
 export const ALARM_CATEGORY_ID = 'ospalarm';
 export const ACTION_GOING = 'going';
 export const ACTION_NOT_GOING = 'notgoing';
-// Komunikaty informacyjne nie moga isc kanalem alarmowym, bo graja
-// syrena na strumieniu alarmowym i budza telefon jak wezwanie.
+// Osobny kanał na komunikaty, żeby nie grały syreną.
 export const INFO_CHANNEL_ID = 'osp-info-v1';
 export const MESSAGE_TYPE_ALARM = 'alarm';
 export const MESSAGE_TYPE_VEHICLE_DEPARTED = 'vehicle_departed';
-// Backend nie wysyla juz alarmow na temat FCM, tylko multicastem na
-// tokeny urzadzen pobrane z bazy. Telefon, ktory nie zarejestruje
-// swojego tokenu, nie dostanie nic.
+// Backend wysyła alarmy na tokeny urządzeń zapisane w bazie.
 const FCM_TOKEN_KEY = 'fcmToken';
 
 let messagingFn: MessagingFn | null = null;
@@ -49,8 +45,7 @@ if (isNative) {
   }
 }
 
-// Alarm na pierwszym planie obsluguje AlarmScreen z wlasna syrena, wiec
-// powiadomienie w belce byloby drugim zrodlem dzwieku.
+// Na pierwszym planie alarm obsługuje AlarmScreen.
 Notifications.setNotificationHandler({
   handleNotification: async () => ({
     shouldShowBanner: false,
@@ -60,20 +55,12 @@ Notifications.setNotificationHandler({
   }),
 });
 
-// Klient HTTP i tryb mock mieszkaja teraz w api.ts. Reeksport zostawiamy,
-// zeby ekrany importujace je z AlarmService dzialaly bez zmian.
 export { IS_MOCK_API };
 export { setUnauthorizedHandler } from './api';
 
 const VIBRATION_PATTERN = [0, 800, 200, 800, 200, 1000];
 
-/**
- * Kanal alarmowy i przyciski powiadomienia.
- *
- * Kluczowe jest audioAttributes.usage ustawione na ALARM: dzieki temu syrena
- * gra na strumieniu alarmowym, a nie multimediow, wiec wyciszona muzyka nie
- * ucisza alarmu. bypassDnd pozwala przebic tryb "Nie przeszkadzac".
- */
+/** Kanał alarmowy i przyciski powiadomienia. */
 export const setupNotificationChannels = async (): Promise<void> => {
   if (Platform.OS !== 'android') return;
 
@@ -131,9 +118,7 @@ const toNumberOrNull = (value: unknown): number | null => {
 const toStringOr = (value: unknown, fallback: string): string =>
   typeof value === 'string' && value ? value : fallback;
 
-// Backend wysyla kilka rodzajow wiadomosci jednym kanalem FCM i rozroznia
-// je polem type. Starsze zgloszenia tego pola nie mialy, wiec brak
-// wartosci traktujemy jako alarm.
+// Brak pola type traktujemy jako alarm.
 export const parseMessageType = (
   payload: Record<string, unknown> | null | undefined,
 ): string => toStringOr(payload?.type, MESSAGE_TYPE_ALARM);
@@ -187,6 +172,8 @@ export const parseAlarmData = (
     stationLat: toNumberOrNull(payload?.stationLat),
     stationLng: toNumberOrNull(payload?.stationLng),
     responseDeadlineMinutes: deadline ?? 3,
+    // Od tej chwili liczy się czas na odpowiedź.
+    receivedAt: toNumberOrNull(payload?.receivedAt) ?? Date.now(),
   };
 };
 
@@ -200,15 +187,14 @@ const alarmToPayload = (alarm: AlarmData): Record<string, string> => ({
   stationLat: String(alarm.stationLat ?? ''),
   stationLng: String(alarm.stationLng ?? ''),
   responseDeadlineMinutes: String(alarm.responseDeadlineMinutes ?? 3),
+  receivedAt: String(alarm.receivedAt ?? Date.now()),
 });
 
 export const showAlarmNotification = async (
   alarm: AlarmData,
   delaySeconds = 0,
 ): Promise<void> => {
-  // Kanal podaje sie w triggerze. Przy trigger: null Android publikuje
-  // powiadomienie na kanale domyslnym, czyli bez syreny, bez wlasnej
-  // wibracji i bez obejscia trybu Nie przeszkadzac.
+  // Bez channelId w triggerze powiadomienie trafia na kanał domyślny.
   const trigger: Notifications.NotificationTriggerInput =
     delaySeconds > 0
       ? {
@@ -220,8 +206,7 @@ export const showAlarmNotification = async (
       : { channelId: ALARM_CHANNEL_ID };
 
   await Notifications.scheduleNotificationAsync({
-    // alarmId jako identyfikator powiadomienia - ten sam alarm nie zdubluje sie
-    // w belce i da sie je potem skasowac po odpowiedzi.
+    // alarmId jako identyfikator, żeby można było skasować powiadomienie.
     identifier: alarm.alarmId,
     content: {
       title: alarm.incidentType,
@@ -252,8 +237,7 @@ export const showVehicleDepartedNotification = async (
   });
 };
 
-// Zastep wyjechal, wiec dojazd do remizy stracil sens. Serwer wysyla ten
-// komunikat wlasnie po to, zebysmy przestali nadawac pozycje.
+// Wóz wyjechał, więc kończymy dojazd i śledzenie.
 export const handleVehicleDeparted = async (
   payload: Record<string, unknown> | null | undefined,
 ): Promise<boolean> => {
@@ -312,7 +296,7 @@ export const requestPushPermission = async (): Promise<boolean> => {
   return result.granted;
 };
 
-/** Czy aplikacja moze dzis wyswietlac powiadomienia - do ostrzezenia w UI. */
+/** Czy aplikacja może wyświetlać powiadomienia. */
 export const hasNotificationPermission = async (): Promise<boolean> => {
   const current = await Notifications.getPermissionsAsync();
   return current.granted;
@@ -400,8 +384,7 @@ export const sendAlarmResponse = async (
   return { success: true, shouldStopTracking: !!data?.should_stop_tracking };
 };
 
-// Zdarzenia, ktore wciaz trwaja. Pozwalaja zmienic decyzje, gdy ktos
-// odrzucil alarm przez pomylke albo zwolnil sie juz po odmowie.
+// Trwające zdarzenia, w których można zmienić decyzję.
 export const fetchActiveIncidents = async (): Promise<ActiveIncident[]> => {
   if (IS_MOCK_API) {
     await new Promise((resolve) => setTimeout(resolve, 300));
@@ -433,8 +416,7 @@ interface IncidentHistoryRow {
   my_attendance_status?: string | null;
 }
 
-// Serwer rozroznia cztery stany uczestnictwa, ekran historii trzy. Strazak
-// obecny na miejscu to nadal strazak, ktory pojechal.
+// Cztery stany z serwera sprowadzone do trzech odznak historii.
 const HISTORY_STATUS: Record<string, AlarmHistoryItem['myStatus']> = {
   accepted: 'going',
   on_scene: 'going',
@@ -537,9 +519,11 @@ export const login = async (email: string, password: string): Promise<UserProfil
   await AsyncStorage.setItem('authToken', data.token);
   await persistProfile(data.user);
 
-  // Token FCM zwykle istnieje juz przed logowaniem, ale nie dalo sie go
-  // wtedy zarejestrowac. Teraz telefon trafia na liste urzadzen.
-  const fcmToken = await AsyncStorage.getItem(FCM_TOKEN_KEY);
+  // Rejestracja tokenu FCM odłożona do zalogowania. Wylogowanie kasuje
+  // zapisany token, więc wtedy pobieramy go ponownie z Firebase.
+  const fcmToken =
+    (await AsyncStorage.getItem(FCM_TOKEN_KEY)) ??
+    (messagingFn ? await messagingFn().getToken().catch(() => null) : null);
   if (fcmToken) await registerDeviceToken(fcmToken);
 
   return data.user;
@@ -584,9 +568,7 @@ export const registerDeviceToken = async (token: string): Promise<void> => {
 
   if (IS_MOCK_API) return;
 
-  // Endpoint stoi za Sanctum. Bez tokenu logowania odpowiedzialby 401,
-  // a nasz interceptor wyrzucilby uzytkownika na ekran logowania przy
-  // samym starcie aplikacji. Rejestracje odkladamy wiec do logowania.
+  // Bez zalogowania endpoint zwraca 401.
   const authToken = await AsyncStorage.getItem('authToken');
   if (!authToken) return;
 
@@ -613,10 +595,7 @@ export const logout = async (): Promise<void> => {
   try {
     const token = await AsyncStorage.getItem('authToken');
     if (token) await api.post('/logout').catch(() => {});
-    // Po wylogowaniu telefon musi zniknac z listy urzadzen, inaczej
-    // dalej dostawalby alarmy nie swojej jednostki.
     await unregisterDeviceToken().catch(() => {});
-    // Wylogowany telefon nie ma po co nadawac pozycji.
     await stopTracking().catch(() => {});
   } finally {
     await AsyncStorage.multiRemove([

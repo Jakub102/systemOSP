@@ -37,18 +37,16 @@ export default function AlarmScreen({ route, navigation }: Props) {
     isOverdue,
     isAnswered,
     isLoading,
+    pendingDecision,
     error,
     respond,
   } = useAlarm(
     alarmData,
-    (newStatus) => {
-      setTimeout(() => {
-        navigation.replace("AlarmConfirm", { alarmData, status: newStatus });
-      }, 500);
-    },
+    (newStatus) => navigation.replace("AlarmConfirm", { alarmData, status: newStatus }),
   );
 
-  useAlarmSound(!!alarmData && status === ALARM_STATUS.PENDING);
+  // Syrena milknie od razu po naciśnięciu, a wraca, jeśli wysyłka się nie uda.
+  useAlarmSound(!!alarmData && status === ALARM_STATUS.PENDING && !isLoading);
 
   useEffect(() => {
     const handler = BackHandler.addEventListener("hardwareBackPress", () => true);
@@ -56,10 +54,10 @@ export default function AlarmScreen({ route, navigation }: Props) {
   }, []);
 
   useEffect(() => {
-    if (status !== ALARM_STATUS.PENDING) return;
+    if (status !== ALARM_STATUS.PENDING || isLoading) return;
     Vibration.vibrate(VIBRATION_PATTERN, true);
     return () => Vibration.cancel();
-  }, [status]);
+  }, [status, isLoading]);
 
   useEffect(() => {
     if (elapsed === 0 || isOverdue) return;
@@ -134,21 +132,37 @@ export default function AlarmScreen({ route, navigation }: Props) {
 
         <View style={styles.footer}>
           <TouchableOpacity
-            style={[styles.btn, styles.btnGoing]}
+            style={[
+              styles.btn,
+              styles.btnGoing,
+              isLoading && pendingDecision !== "going" && styles.btnDimmed,
+            ]}
             onPress={() => respond("going")}
             disabled={isLoading}
             activeOpacity={0.85}
           >
-            <Text style={styles.btnGoingText}>JADĘ</Text>
+            {pendingDecision === "going" ? (
+              <ActivityIndicator size="large" color={c.green} style={styles.btnLoader} />
+            ) : (
+              <Text style={styles.btnGoingText}>JADĘ</Text>
+            )}
           </TouchableOpacity>
 
           <TouchableOpacity
-            style={[styles.btn, styles.btnNotGoing]}
+            style={[
+              styles.btn,
+              styles.btnNotGoing,
+              isLoading && pendingDecision !== "not_going" && styles.btnDimmed,
+            ]}
             onPress={() => respond("not_going")}
             disabled={isLoading}
             activeOpacity={0.85}
           >
-            <Text style={styles.btnNotGoingText}>NIE JADĘ</Text>
+            {pendingDecision === "not_going" ? (
+              <ActivityIndicator size="large" color={c.red} style={styles.btnLoader} />
+            ) : (
+              <Text style={styles.btnNotGoingText}>NIE JADĘ</Text>
+            )}
           </TouchableOpacity>
         </View>
       </SafeAreaView>
@@ -171,7 +185,7 @@ const makeStyles = (c: Palette) =>
   scrollContent: {
     paddingHorizontal: 24,
     paddingTop: 24,
-    // Bez tego ostatnia karta chowala sie za przyciskami w stopce.
+    // Odstęp od przycisków w stopce.
     paddingBottom: 24,
     alignItems: "center",
   },
@@ -283,12 +297,22 @@ const makeStyles = (c: Palette) =>
     shadowRadius: 8,
   },
   btnGoing: {},
-  btnGoingText: { color: c.green, fontSize: 34, fontWeight: "900", letterSpacing: 1 },
+  btnGoingText: {
+    color: c.green,
+    fontSize: 34,
+    lineHeight: 42,
+    fontWeight: "900",
+    letterSpacing: 1,
+  },
   btnNotGoing: {},
   btnNotGoingText: {
     color: c.red,
     fontSize: 34,
+    lineHeight: 42,
     fontWeight: "900",
     letterSpacing: 1,
   },
+  btnDimmed: { opacity: 0.4 },
+  // Wysokość jak tekst przycisku, żeby przycisk nie skakał.
+  btnLoader: { height: 42 },
 });

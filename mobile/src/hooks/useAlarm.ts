@@ -16,21 +16,33 @@ const DEFAULT_DEADLINE_MINUTES = 3;
 const formatSeconds = (total: number): string =>
   `${Math.floor(total / 60)}:${String(total % 60).padStart(2, "0")}`;
 
+const deadlineOf = (data: AlarmData | null): number =>
+  Math.max(0, Math.round((data?.responseDeadlineMinutes ?? DEFAULT_DEADLINE_MINUTES) * 60));
+
+const secondsSince = (startedAt: number): number =>
+  Math.max(0, Math.floor((Date.now() - startedAt) / 1000));
+
+const statusAfter = (data: AlarmData | null, elapsed: number): string => {
+  const deadline = deadlineOf(data);
+  return deadline > 0 && elapsed >= deadline ? ALARM_STATUS.NO_ANSWER : ALARM_STATUS.PENDING;
+};
+
 export const useAlarm = (
   alarmData: AlarmData | null,
   onRespond?: (status: string) => void,
 ) => {
-  const [status, setStatus] = useState<string>(ALARM_STATUS.PENDING);
-  const [elapsed, setElapsed] = useState<number>(0); // sekundy od pojawienia się alarmu
-  const [isLoading, setIsLoading] = useState<boolean>(false);
+  // Ekran mógł zostać otwarty później, więc czas liczymy od nadejścia alarmu.
+  // Alarm otwarty po terminie od razu jest przeterminowany, bez mignięcia syreny.
+  const initialElapsed = alarmData?.receivedAt ? secondsSince(alarmData.receivedAt) : 0;
+  const [status, setStatus] = useState<string>(() => statusAfter(alarmData, initialElapsed));
+  const [elapsed, setElapsed] = useState<number>(initialElapsed);
+  const [pendingDecision, setPendingDecision] = useState<string | null>(null);
+  const isLoading = pendingDecision !== null;
   const [error, setError] = useState<string | null>(null);
 
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
-  const deadlineSeconds = Math.max(
-    0,
-    Math.round((alarmData?.responseDeadlineMinutes ?? DEFAULT_DEADLINE_MINUTES) * 60),
-  );
+  const deadlineSeconds = deadlineOf(alarmData);
 
   // Strażak odpowiedział - alarm jest zamknięty.
   const isAnswered =
@@ -38,23 +50,18 @@ export const useAlarm = (
   // Limit minął, ale alarm nadal czeka na decyzję.
   const isOverdue = status === ALARM_STATUS.NO_ANSWER;
 
-  // Licznik chodzi od pojawienia się alarmu aż do odpowiedzi. Celowo nie
-  // zeruje się po upływie limitu, bo zegar przechodzi wtedy z odliczania
-  // na pokazywanie czasu, który upłynął od zgłoszenia.
+  // Licznik działa do odpowiedzi, po upływie limitu pokazuje czas od zgłoszenia.
   useEffect(() => {
     if (!alarmData) return;
 
-    setStatus(ALARM_STATUS.PENDING);
-    setElapsed(0);
+    // Liczymy od znacznika czasu, bo przy zgaszonym ekranie interwał staje.
+    const startedAt = alarmData.receivedAt ?? Date.now();
 
-    // Czas liczymy od znacznika, a nie przez dodawanie sekund. Android
-    // wstrzymuje wątek JavaScriptu przy zgaszonym ekranie, więc zliczanie
-    // tyknięć rozjechałoby się o cały czas blokady i strażak dostałby
-    // więcej czasu na odpowiedź, niż przewiduje zgłoszenie.
-    const startedAt = Date.now();
+    setElapsed(secondsSince(startedAt));
+    setStatus(statusAfter(alarmData, secondsSince(startedAt)));
 
     timerRef.current = setInterval(() => {
-      setElapsed(Math.floor((Date.now() - startedAt) / 1000));
+      setElapsed(secondsSince(startedAt));
     }, 1000);
 
     return () => {
@@ -62,9 +69,7 @@ export const useAlarm = (
     };
   }, [alarmData?.alarmId]);
 
-  // Upłynął czas na odpowiedź. Syrena i wibracja milkną (AlarmScreen wiąże je
-  // ze statusem PENDING), ale alarm zostaje otwarty, żeby strażak, który
-  // dotarł do telefonu później, nadal mógł zadeklarować wyjazd.
+  // Po upływie limitu syrena milknie, ale wyjazd nadal można zgłosić.
   useEffect(() => {
     if (status !== ALARM_STATUS.PENDING || deadlineSeconds === 0) return;
     if (elapsed >= deadlineSeconds) setStatus(ALARM_STATUS.NO_ANSWER);
@@ -82,7 +87,7 @@ export const useAlarm = (
     async (decision: string) => {
       if (isAnswered || isLoading || !alarmData) return;
 
-      setIsLoading(true);
+      setPendingDecision(decision);
       setError(null);
 
       try {
@@ -96,9 +101,7 @@ export const useAlarm = (
         const newStatus =
           decision === "going" ? ALARM_STATUS.GOING : ALARM_STATUS.NOT_GOING;
 
-        // Od potwierdzenia wyjazdu telefon nadaje pozycje do remizy.
-        // Serwer moze od razu stwierdzic, ze nie ma czego sledzic, na
-        // przyklad gdy strażak jest już na miejscu.
+        // Po JADĘ startuje śledzenie, chyba że serwer od razu je zakończył.
         if (newStatus === ALARM_STATUS.GOING && !result.shouldStopTracking) {
           startTracking(alarmData.alarmId).catch(() => {});
         } else {
@@ -110,7 +113,7 @@ export const useAlarm = (
       } catch {
         setError("Błąd wysyłania odpowiedzi. Spróbuj jeszcze raz.");
       } finally {
-        setIsLoading(false);
+        setPendingDecision(null);
       }
     },
     [alarmData, isAnswered, isLoading, onRespond],
@@ -129,6 +132,7 @@ export const useAlarm = (
     displayLabel: isOverdue ? "czas od zgłoszenia" : "czas na odpowiedź",
     elapsedFormatted: formatSeconds(elapsed),
     isLoading,
+    pendingDecision,
     error,
     respond,
   };

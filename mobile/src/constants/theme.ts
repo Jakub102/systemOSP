@@ -32,11 +32,7 @@ export const lightPalette: Palette = {
   trackOff: "#C9CDD2",
 };
 
-/**
- * Motyw nocny. Alarm pozostaje czerwony, bo to jego tożsamość, ale sięga po
- * głębszą czerwień, która nie oślepia po przebudzeniu. Karty, które w dzień są
- * białe, stają się ciemne - to one były najbardziej męczące dla oczu w nocy.
- */
+/** Motyw nocny. */
 export const darkPalette: Palette = {
   bg: "#7A1A13",
   cardBg: "#1C1C1E",
@@ -54,5 +50,5 @@ export const darkPalette: Palette = {
   trackOff: "#4A4A4D",
 };
 
-/** Paleta dzienna pod starą nazwą - dla kodu, który nie czyta motywu. */
+/** Paleta dzienna pod starą nazwą. */
 export const C = lightPalette;

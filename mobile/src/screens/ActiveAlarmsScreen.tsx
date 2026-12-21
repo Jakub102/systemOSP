@@ -84,29 +84,31 @@ function IncidentCard({
       ) : null}
       <Text style={styles.itemDate}>{time}</Text>
 
-      <View style={styles.actions}>
-        <TouchableOpacity
-          style={[styles.btn, styles.btnGoing, isGoing && styles.btnCurrent]}
-          onPress={() => onRespond(incident, "going")}
-          disabled={busy}
-          activeOpacity={0.85}
-        >
-          <Text style={styles.btnGoingText}>JADĘ</Text>
-        </TouchableOpacity>
+      {attendance !== "on_scene" ? (
+        <View style={styles.actions}>
+          <TouchableOpacity
+            style={[styles.btn, styles.btnGoing, isGoing && styles.btnCurrent]}
+            onPress={() => onRespond(incident, "going")}
+            disabled={busy}
+            activeOpacity={0.85}
+          >
+            <Text style={styles.btnGoingText}>JADĘ</Text>
+          </TouchableOpacity>
 
-        <TouchableOpacity
-          style={[
-            styles.btn,
-            styles.btnNotGoing,
-            attendance === "rejected" && styles.btnCurrent,
-          ]}
-          onPress={() => onRespond(incident, "not_going")}
-          disabled={busy}
-          activeOpacity={0.85}
-        >
-          <Text style={styles.btnNotGoingText}>NIE JADĘ</Text>
-        </TouchableOpacity>
-      </View>
+          <TouchableOpacity
+            style={[
+              styles.btn,
+              styles.btnNotGoing,
+              attendance === "rejected" && styles.btnCurrent,
+            ]}
+            onPress={() => onRespond(incident, "not_going")}
+            disabled={busy}
+            activeOpacity={0.85}
+          >
+            <Text style={styles.btnNotGoingText}>NIE JADĘ</Text>
+          </TouchableOpacity>
+        </View>
+      ) : null}
 
       {busy ? <ActivityIndicator style={styles.cardLoader} color={c.red} /> : null}
     </View>
@@ -145,30 +147,43 @@ export default function ActiveAlarmsScreen(_: Props) {
     load(false);
   };
 
-  // Zmiana decyzji po czasie. Serwer nadpisuje poprzedni status, wiec
-  // strazak, ktory odmowil przez pomylke, nadal moze pojechac.
+  const setAttendance = useCallback((id: number, attendance: string) => {
+    setItems((prev) =>
+      prev.map((item) =>
+        item.id === id ? { ...item, my_attendance_status: attendance } : item,
+      ),
+    );
+  }, []);
+
+  // Serwer nadpisuje poprzednią decyzję. Pokazujemy ją od razu,
+  // a jeśli wysyłka się nie uda, wracamy do poprzedniej.
   const handleRespond = useCallback(
     async (incident: ActiveIncident, decision: string) => {
+      const previous = incident.my_attendance_status ?? "pending";
+
       setBusyId(incident.id);
+      setError(null);
+      setAttendance(incident.id, decision === "going" ? "accepted" : "rejected");
 
       try {
         const alarmId = String(incident.id);
         const result = await sendAlarmResponse(alarmId, decision);
 
         if (decision === "going" && !result.shouldStopTracking) {
-          await startTracking(alarmId);
+          startTracking(alarmId).catch(() => {});
         } else {
-          await stopTracking();
+          stopTracking().catch(() => {});
         }
 
-        await load(false);
+        load(false);
       } catch {
+        setAttendance(incident.id, previous);
         setError("Nie udało się wysłać odpowiedzi");
       } finally {
         setBusyId(null);
       }
     },
-    [load],
+    [load, setAttendance],
   );
 
   const renderEmpty = () => {
@@ -196,6 +211,10 @@ export default function ActiveAlarmsScreen(_: Props) {
           <Text style={styles.headerLabel}>JEDNOSTKA OSP</Text>
           <Text style={styles.headerTitle}>AKTYWNE ALARMY</Text>
         </View>
+
+        {error && items.length > 0 ? (
+          <Text style={styles.inlineError}>{error}</Text>
+        ) : null}
 
         {loading && !refreshing ? (
           <ActivityIndicator style={styles.loader} color={c.white} size="large" />
@@ -310,6 +329,12 @@ const makeStyles = (c: Palette) =>
       letterSpacing: 0.5,
     },
     emptyContainer: { alignItems: "center", marginTop: 60, padding: 20 },
+    inlineError: {
+      color: c.red,
+      fontSize: 13,
+      fontWeight: "700",
+      paddingHorizontal: 24,
+    },
     emptyError: {
       color: c.white,
       fontSize: 14,

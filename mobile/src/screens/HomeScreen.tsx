@@ -36,7 +36,7 @@ type Props = StackScreenProps<RootStackParamList, "Home">;
 
 type Styles = ReturnType<typeof makeStyles>;
 
-// Zgloszenie uzywane przez oba przyciski testowe w trybie deweloperskim.
+// Zgłoszenie do przycisku testowego.
 const TEST_ALARM: AlarmData = {
   alarmId: "TEST-123",
   incidentType: "POŻAR BUDYNKU",
@@ -49,8 +49,7 @@ const TEST_ALARM: AlarmData = {
 };
 
 
-// Ekrany systemowe, ktorych Android nie pozwala sprawdzic z poziomu
-// aplikacji. Mozemy tylko tam zaprowadzic.
+// Tych ustawień Android nie pozwala odczytać, można tylko otworzyć ekran.
 const DND_SETTINGS = "android.settings.NOTIFICATION_POLICY_ACCESS_SETTINGS";
 const BATTERY_SETTINGS = "android.settings.IGNORE_BATTERY_OPTIMIZATION_SETTINGS";
 
@@ -172,8 +171,7 @@ export default function HomeScreen({ navigation }: Props) {
       .catch(() => {});
   }, []);
 
-  // Zgody pytamy tutaj, a nie dopiero przy alarmie. Strażak nie powinien
-  // szukać ustawień systemowych w chwili, gdy wyje syrena.
+  // Zgody sprawdzamy z wyprzedzeniem, nie w chwili alarmu.
   const refreshPermissions = useCallback(() => {
     getTrackingPermission()
       .then(setLocationPermission)
@@ -187,8 +185,7 @@ export default function HomeScreen({ navigation }: Props) {
   useEffect(() => {
     refreshPermissions();
 
-    // Powrót z ustawień systemowych nie zmienia ekranu, więc stan zgody
-    // sprawdzamy ponownie przy każdym ożywieniu aplikacji.
+    // Ponowne sprawdzenie po powrocie z ustawień systemowych.
     const subscription = AppState.addEventListener("change", (state) => {
       if (state === "active") refreshPermissions();
     });
@@ -240,8 +237,7 @@ export default function HomeScreen({ navigation }: Props) {
     setAvailable(value);
     AsyncStorage.setItem("available", String(value)).catch(() => {});
 
-    // Serwer wysyła alarm wyłącznie do strażaków w gotowości, więc
-    // przełącznik, który skłamie, jest groźniejszy niż błąd na ekranie.
+    // Przy błędzie przywracamy poprzedni stan przełącznika.
     updateReadiness(value).catch(() => {
       setAvailable(previous);
       AsyncStorage.setItem("available", String(previous)).catch(() => {});
