@@ -27,7 +27,12 @@ export const isTracking = async (): Promise<boolean> => {
   }
 };
 
-export const stopTracking = async (): Promise<void> => {
+export const stopTracking = async (incidentId?: string): Promise<void> => {
+  if (incidentId) {
+    const trackedId = await AsyncStorage.getItem(INCIDENT_KEY).catch(() => null);
+    if (trackedId && trackedId !== incidentId) return;
+  }
+
   try {
     if (await Location.hasStartedLocationUpdatesAsync(LOCATION_TASK)) {
       await Location.stopLocationUpdatesAsync(LOCATION_TASK);
@@ -58,7 +63,7 @@ const sendPosition = async (
     );
 
     if (data?.should_stop_tracking) {
-      await stopTracking();
+      await stopTracking(incidentId);
       return true;
     }
   } catch (e) {

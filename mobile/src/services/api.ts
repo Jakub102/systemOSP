@@ -11,6 +11,11 @@ export const api = axios.create({
   timeout: 8000,
 });
 
+export const getConflictMessage = (error: unknown): string | null => {
+  if (!axios.isAxiosError(error) || error.response?.status !== 409) return null;
+  return (error.response.data as { message?: string })?.message ?? null;
+};
+
 let onUnauthorizedCallback: (() => void) | null = null;
 export const setUnauthorizedHandler = (handler: () => void) => {
   onUnauthorizedCallback = handler;

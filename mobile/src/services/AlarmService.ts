@@ -232,7 +232,7 @@ export const handleVehicleDeparted = async (
   const info = parseVehicleDeparted(payload);
   if (!info) return false;
 
-  await stopTracking().catch(() => {});
+  await stopTracking(info.incidentId).catch(() => {});
   cancelAlarmNotification(info.incidentId);
   await showVehicleDepartedNotification(info);
 

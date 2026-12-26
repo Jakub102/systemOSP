@@ -102,7 +102,7 @@ export default function App() {
             if (status === "going" && !result.shouldStopTracking) {
               startTracking(alarmData.alarmId).catch(() => {});
             } else {
-              stopTracking().catch(() => {});
+              stopTracking(alarmData.alarmId).catch(() => {});
             }
 
             if (navigationRef.isReady()) {

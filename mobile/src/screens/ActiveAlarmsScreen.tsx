@@ -13,6 +13,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { format } from "date-fns";
 import { pl } from "date-fns/locale";
 import { fetchActiveIncidents, sendAlarmResponse } from "../services/AlarmService";
+import { getConflictMessage } from "../services/api";
 import { startTracking, stopTracking } from "../services/LocationService";
 import { Palette } from "../constants/theme";
 import { useTheme } from "../hooks/useTheme";
@@ -28,6 +29,7 @@ const CATEGORY_LABELS: Record<string, string> = {
   LT: "Miejscowe zagrożenie",
   A: "Wypadek",
   M: "Zdarzenie medyczne",
+  FA: "Alarm fałszywy",
 };
 
 const ATTENDANCE_LABELS: Record<string, string> = {
@@ -170,13 +172,13 @@ export default function ActiveAlarmsScreen(_: Props) {
         if (decision === "going" && !result.shouldStopTracking) {
           startTracking(alarmId).catch(() => {});
         } else {
-          stopTracking().catch(() => {});
+          stopTracking(alarmId).catch(() => {});
         }
 
         load(false);
-      } catch {
+      } catch (e) {
         setAttendance(incident.id, previous);
-        setError("Nie udało się wysłać odpowiedzi");
+        setError(getConflictMessage(e) ?? "Nie udało się wysłać odpowiedzi");
       } finally {
         setBusyId(null);
       }
