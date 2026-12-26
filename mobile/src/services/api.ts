@@ -8,7 +8,7 @@ export const IS_MOCK_API = !API_BASE || API_BASE.includes('your-osp-backend');
 
 export const api = axios.create({
   baseURL: API_BASE,
-  timeout: 8000,
+  timeout: 20000,
 });
 
 export const getConflictMessage = (error: unknown): string | null => {
