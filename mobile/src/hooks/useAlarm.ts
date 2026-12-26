@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import { sendAlarmResponse, cancelAlarmNotification } from "../services/AlarmService";
+import { getConflictMessage } from "../services/api";
 import { startTracking, stopTracking } from "../services/LocationService";
 import { AlarmData } from "../types";
 
@@ -94,13 +95,15 @@ export const useAlarm = (
         if (newStatus === ALARM_STATUS.GOING && !result.shouldStopTracking) {
           startTracking(alarmData.alarmId).catch(() => {});
         } else {
-          stopTracking().catch(() => {});
+          stopTracking(alarmData.alarmId).catch(() => {});
         }
 
         setStatus(newStatus);
         onRespond?.(newStatus);
-      } catch {
-        setError("Błąd wysyłania odpowiedzi. Spróbuj jeszcze raz.");
+      } catch (e) {
+        setError(
+          getConflictMessage(e) ?? "Błąd wysyłania odpowiedzi. Spróbuj jeszcze raz.",
+        );
       } finally {
         setPendingDecision(null);
       }

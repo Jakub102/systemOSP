@@ -13,6 +13,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { format } from "date-fns";
 import { pl } from "date-fns/locale";
 import { fetchActiveIncidents, sendAlarmResponse } from "../services/AlarmService";
+import { getConflictMessage } from "../services/api";
 import { startTracking, stopTracking } from "../services/LocationService";
 import { Palette } from "../constants/theme";
 import { useTheme } from "../hooks/useTheme";
@@ -28,6 +29,7 @@ const CATEGORY_LABELS: Record<string, string> = {
   LT: "Miejscowe zagrożenie",
   A: "Wypadek",
   M: "Zdarzenie medyczne",
+  FA: "Alarm fałszywy",
 };
 
 const ATTENDANCE_LABELS: Record<string, string> = {
@@ -48,12 +50,14 @@ const incidentTitle = (incident: ActiveIncident): string => {
 function IncidentCard({
   incident,
   busy,
+  error,
   onRespond,
   c,
   styles,
 }: {
   incident: ActiveIncident;
   busy: boolean;
+  error: string | null;
   onRespond: (incident: ActiveIncident, decision: string) => void;
   c: Palette;
   styles: Styles;
@@ -111,6 +115,7 @@ function IncidentCard({
       ) : null}
 
       {busy ? <ActivityIndicator style={styles.cardLoader} color={c.red} /> : null}
+      {error ? <Text style={styles.cardError}>{error}</Text> : null}
     </View>
   );
 }
@@ -123,6 +128,10 @@ export default function ActiveAlarmsScreen(_: Props) {
   const [refreshing, setRefreshing] = useState(false);
   const [busyId, setBusyId] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [respondError, setRespondError] = useState<{
+    incidentId: number;
+    message: string;
+  } | null>(null);
 
   const load = useCallback(async (showSpinner: boolean) => {
     if (showSpinner) setLoading(true);
@@ -144,6 +153,7 @@ export default function ActiveAlarmsScreen(_: Props) {
 
   const handleRefresh = () => {
     setRefreshing(true);
+    setRespondError(null);
     load(false);
   };
 
@@ -160,7 +170,7 @@ export default function ActiveAlarmsScreen(_: Props) {
       const previous = incident.my_attendance_status ?? "pending";
 
       setBusyId(incident.id);
-      setError(null);
+      setRespondError(null);
       setAttendance(incident.id, decision === "going" ? "accepted" : "rejected");
 
       try {
@@ -170,13 +180,16 @@ export default function ActiveAlarmsScreen(_: Props) {
         if (decision === "going" && !result.shouldStopTracking) {
           startTracking(alarmId).catch(() => {});
         } else {
-          stopTracking().catch(() => {});
+          stopTracking(alarmId).catch(() => {});
         }
 
         load(false);
-      } catch {
+      } catch (e) {
         setAttendance(incident.id, previous);
-        setError("Nie udało się wysłać odpowiedzi");
+        setRespondError({
+          incidentId: incident.id,
+          message: getConflictMessage(e) ?? "Nie udało się wysłać odpowiedzi",
+        });
       } finally {
         setBusyId(null);
       }
@@ -224,6 +237,9 @@ export default function ActiveAlarmsScreen(_: Props) {
               <IncidentCard
                 incident={item}
                 busy={busyId === item.id}
+                error={
+                  respondError?.incidentId === item.id ? respondError.message : null
+                }
                 onRespond={handleRespond}
                 c={c}
                 styles={styles}
@@ -319,6 +335,7 @@ const makeStyles = (c: Palette) =>
     btnGoingText: { color: c.green, fontSize: 15, fontWeight: "900" },
     btnNotGoingText: { color: c.red, fontSize: 15, fontWeight: "900" },
     cardLoader: { marginTop: 12 },
+    cardError: { color: c.red, fontSize: 13, fontWeight: "700", marginTop: 12 },
     pill: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 0 },
     pillText: {
       color: c.white,
