@@ -438,6 +438,29 @@ export const INCIDENT_ACTION_ROLE_LABELS = new Set([
   'prezes',
 ]);
 
+export const INCIDENT_CREATE_ROLE_NAMES = new Set([
+  'system',
+  'admin',
+  'president',
+  'chief',
+]);
+
+export const INCIDENT_CREATE_ROLE_LABELS = new Set([
+  'system',
+  'administrator',
+  'admin',
+  'prezes',
+  'naczelnik',
+]);
+
+export function hasIncidentCreateAccess(user: AuthUser | null | undefined): boolean {
+  if (!user) return false;
+  if (Array.isArray(user.role_names) && user.role_names.some(r => INCIDENT_CREATE_ROLE_NAMES.has(r))) {
+    return true;
+  }
+  return (user.roles || []).some(r => INCIDENT_CREATE_ROLE_LABELS.has(r.toLowerCase()));
+}
+
 export function hasSystemRole(user: AuthUser | null | undefined): boolean {
   if (!user) return false;
   if (Array.isArray(user.role_names) && user.role_names.includes('system')) {
