@@ -10,7 +10,7 @@ import {
     hasBoardManagementAccess,
     hasIncidentJournalAccess,
     hasIncidentActionAccess,
-    hasSystemRole,
+    hasIncidentCreateAccess,
   } from "./api";
 import type {
   AdminIncident,
@@ -780,7 +780,7 @@ export default function App() {
     }
   };
 
-  const canCreateIncident = hasSystemRole(currentUser);
+  const canCreateIncident = hasIncidentCreateAccess(currentUser);
   const canManageIncidentActions = hasIncidentActionAccess(currentUser);
 
   const handleFillFirehouseCoords = () => {
@@ -898,9 +898,9 @@ export default function App() {
   };
 
   const handleOpenAddIncident = () => {
-    if (!hasSystemRole(currentUser)) {
+    if (!hasIncidentCreateAccess(currentUser)) {
       setIncidentFormError(
-        "Rejestracja nowego alarmu wymaga zalogowania na konto systemowe (urządzenie w remizie).",
+        "Rejestracja nowego alarmu wymaga roli: System, Administrator, Prezes lub Naczelnik.",
       );
       return;
     }

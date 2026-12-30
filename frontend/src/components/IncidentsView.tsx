@@ -137,7 +137,7 @@ export const IncidentsView: React.FC<IncidentsViewProps> = ({
           title={
             canCreateIncident
               ? 'Zarejestruj nowe zdarzenie alarmowe'
-              : 'Rejestracja alarmu wymaga konta systemowego'
+              : 'Rejestracja alarmu wymaga roli: System, Administrator, Prezes lub Naczelnik'
           }
         >
           <Plus className="icon-success" />
@@ -602,10 +602,10 @@ export const IncidentsView: React.FC<IncidentsViewProps> = ({
               <Lock className="icon-empty" />
               <div>
                 <div className="notice-title">
-                  Rejestracja incydentów dostępna wyłącznie dla konta systemowego
+                  Rejestracja incydentów wymaga odpowiednich uprawnień
                 </div>
                 <div className="member-list-note-offset">
-                  Twoje obecne konto ({currentUser?.full_name}) nie jest kontem systemowym (urządzenie w remizie). Zaloguj się na konto system@vfd.pl, aby móc dysponować nowe zdarzenia.
+                  Twoje obecne konto ({currentUser?.full_name}) nie ma uprawnień do wywoływania alarmów (wymagana rola: System, Administrator, Prezes lub Naczelnik).
                 </div>
               </div>
             </div>
